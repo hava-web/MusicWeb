@@ -13,6 +13,7 @@ builder.Services.AddDbContext<AppDbContext>((sp, o) =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IEmailSender, ConsoleEmailSender>();
 builder.Services.AddPasswordAuth(builder.Configuration);
+builder.Services.AddGoogleAuth(builder.Configuration);
 
 var app = builder.Build();
 
@@ -27,6 +28,7 @@ app.UseAntiForgeryCheck();
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 app.MapPasswordAuth();
+app.MapGoogleAuth();
 
 app.Run();
 
