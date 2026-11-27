@@ -59,9 +59,18 @@ public static class AdminSeeder
         }
         else
         {
+            if (user.EmailVerifiedAt is null)
+            {
+                // Someone registered this address but never proved they own it: the operator's
+                // password replaces theirs and any pending verification link (which carries the
+                // registrant's password hash) is revoked.
+                user.PasswordHash = hasher.Hash(password!);
+                user.EmailVerifiedAt = now;
+                await db.AuthTokens
+                    .Where(t => t.UserId == user.Id && t.Purpose == AuthTokenPurpose.EmailVerification && t.UsedAt == null)
+                    .ExecuteUpdateAsync(u => u.SetProperty(t => t.UsedAt, now));
+            }
             user.Role = UserRole.Admin;
-            user.EmailVerifiedAt ??= now;
-            user.PasswordHash ??= hasher.Hash(password!);
         }
         await db.SaveChangesAsync();
     }

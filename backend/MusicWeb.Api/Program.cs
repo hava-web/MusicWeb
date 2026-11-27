@@ -26,8 +26,11 @@ app.Services.GetRequiredService<PasswordHashing>();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var sp = scope.ServiceProvider;
+    var db = sp.GetRequiredService<AppDbContext>();
+    // Deliberate MVP choice: migrate at startup in every environment (cost: a bad migration blocks startup).
+    await db.Database.MigrateAsync();
     await AdminSeeder.EnsureAdminAsync(
-        sp.GetRequiredService<AppDbContext>(), app.Configuration, sp.GetRequiredService<PasswordHashing>(),
+        db, app.Configuration, sp.GetRequiredService<PasswordHashing>(),
         sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger("AdminSeeder"),
         app.Environment.IsDevelopment());
 }
