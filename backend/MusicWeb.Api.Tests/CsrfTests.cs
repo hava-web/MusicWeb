@@ -309,4 +309,49 @@ public class CsrfTests(CsrfApiFactory factory) : IClassFixture<CsrfApiFactory>
         Assert.False(res.Headers.TryGetValues("Set-Cookie", out var set) && set.Any(h => h.StartsWith("mw_session=")));
         Assert.Equal(first, await StoredExpiry(id));
     }
+
+    [Fact]
+    public async Task Development_OverPlainHttp_CsrfTokenIsIssuedAndAccepted()
+    {
+        // The dev stack serves the API on http://localhost:5080 behind the Vite proxy.
+        var c = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("http://localhost"),
+        });
+        var res = await c.GetAsync("/api/auth/csrf");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var cookie = res.Headers.GetValues("Set-Cookie").Single(h => h.StartsWith("mw_xsrf="));
+        Assert.DoesNotContain("secure", cookie, StringComparison.OrdinalIgnoreCase);
+        var token = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
+
+        var forgot = new HttpRequestMessage(HttpMethod.Post, "/api/auth/forgot-password")
+            { Content = JsonContent.Create(new { email = UniqueEmail() }) };
+        forgot.Headers.Add(Header, token);
+        Assert.True((await c.SendAsync(forgot)).IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task Development_OverHttps_CsrfCookieIsSecure()
+    {
+        var res = await factory.NewClient().GetAsync("/api/auth/csrf");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Contains("secure", res.Headers.GetValues("Set-Cookie").Single(h => h.StartsWith("mw_xsrf=")),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("Production", Microsoft.AspNetCore.Http.CookieSecurePolicy.Always)]
+    [InlineData("Staging", Microsoft.AspNetCore.Http.CookieSecurePolicy.Always)]
+    [InlineData("Development", Microsoft.AspNetCore.Http.CookieSecurePolicy.SameAsRequest)]
+    public void CsrfCookie_IsSecureOnlyOutsideDevelopment(string environment, Microsoft.AspNetCore.Http.CookieSecurePolicy expected)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<Microsoft.Extensions.Hosting.IHostEnvironment>(
+            new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = environment });
+        services.AddLogging();
+        services.AddMusicWebAntiForgery();
+        var options = services.BuildServiceProvider()
+            .GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Antiforgery.AntiforgeryOptions>>().Value;
+        Assert.Equal(expected, options.Cookie.SecurePolicy);
+    }
 }

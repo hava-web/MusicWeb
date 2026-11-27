@@ -1,6 +1,17 @@
 import { useEffect, useState } from 'react'
-import { ERROR_GENERIC, postVerifyEmail } from '../auth/api'
+import { ERROR_GENERIC, postVerifyEmail, type Result } from '../auth/api'
 import { Link } from '../app/router'
+
+// The token is single-use and StrictMode (dev) runs the effect twice: share one request per token.
+const verifications = new Map<string, Promise<Result>>()
+function verifyOnce(token: string): Promise<Result> {
+  let request = verifications.get(token)
+  if (!request) {
+    request = postVerifyEmail(token)
+    verifications.set(token, request)
+  }
+  return request
+}
 
 type State = { kind: 'working' } | { kind: 'ok' } | { kind: 'error'; message: string }
 
@@ -14,7 +25,7 @@ export function VerifyEmailPage() {
       return
     }
     let cancelled = false
-    postVerifyEmail(token)
+    verifyOnce(token)
       .then((r) => { if (!cancelled) setState(r.ok ? { kind: 'ok' } : { kind: 'error', message: r.message }) })
       .catch(() => { if (!cancelled) setState({ kind: 'error', message: ERROR_GENERIC }) })
     return () => { cancelled = true }

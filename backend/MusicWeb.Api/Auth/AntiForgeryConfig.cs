@@ -31,7 +31,8 @@ public static class AntiForgeryConfig
     public const string CookieName = "mw_xsrf";
     public const string RejectedMessage = "Yêu cầu không hợp lệ: thiếu hoặc sai mã chống giả mạo (X-XSRF-TOKEN).";
 
-    public static IServiceCollection AddMusicWebAntiForgery(this IServiceCollection services) =>
+    public static IServiceCollection AddMusicWebAntiForgery(this IServiceCollection services)
+    {
         services.AddAntiforgery(o =>
         {
             o.HeaderName = HeaderName;
@@ -42,6 +43,14 @@ public static class AntiForgeryConfig
             o.Cookie.Path = "/";
             o.Cookie.IsEssential = true;
         });
+        // With Always, IAntiforgery throws on every plain-HTTP request, and the dev stack runs the API on
+        // http://localhost:5080 behind the Vite proxy. Development only: the cookie is still Secure over HTTPS.
+        services.AddOptions<AntiforgeryOptions>().Configure<IHostEnvironment>((o, env) =>
+        {
+            if (env.IsDevelopment()) o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        });
+        return services;
+    }
 
     /// <summary>Methods that must not change state; everything else (including unknown verbs) is checked.</summary>
     public static bool IsSafeMethod(string method) =>

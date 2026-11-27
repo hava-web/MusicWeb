@@ -196,6 +196,7 @@ describe('PlayerProvider', () => {
     playFor(audio(), 5)
     expect(player.current?.id).toBe('b')
     expect(player.queue.map((t) => t.id)).toEqual(['c', 'd'])
+    const guestSrc = audio().getAttribute('src')
 
     await act(async () => { await auth.login('a@b.vn', 'secret') })
     await waitFor(() => expect(auth.status).toBe('signedIn'))
@@ -210,7 +211,9 @@ describe('PlayerProvider', () => {
     // Guest history is dropped: previous cannot go back to 'a'.
     act(() => player.previous())
     expect(player.current?.id).toBe('b')
-    expect(audio().getAttribute('src')).toBe('/api/tracks/b/stream')
+    // A URL the old identity never used: Chrome's media cache otherwise replays the guest's preview bytes.
+    expect(audio().getAttribute('src')).toMatch(/^\/api\/tracks\/b\/stream\?/)
+    expect(audio().getAttribute('src')).not.toBe(guestSrc)
     expect(audio().currentTime).toBe(0)
 
     // Signed in: no preview limit.

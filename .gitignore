@@ -5,3 +5,7 @@ bin/
 obj/
 dist/
 backend/media/
+e2e/.logs/
+e2e/.media/
+test-results/
+playwright-report/

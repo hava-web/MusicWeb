@@ -10,7 +10,13 @@ const MAX_TICK_SECONDS = 1
 /** `previous` restarts the current track when it has played longer than this. */
 const RESTART_THRESHOLD = 3
 
-const streamUrl = (id: string) => `/api/tracks/${encodeURIComponent(id)}/stream`
+/**
+ * `epoch` counts sign-in / sign-out changes. Chrome's media cache keys on the URL and replays bytes it
+ * already holds (here: the guest's 30-second preview) even with no-store, so each identity gets its own
+ * URL. The server ignores the query value.
+ */
+const streamUrl = (id: string, epoch: number) =>
+  `/api/tracks/${encodeURIComponent(id)}/stream${epoch === 0 ? '' : `?s=${epoch}`}`
 
 /** Index of the first available track from `from` stepping by `step`, or -1. */
 function findAvailable(items: PlayableTrack[], from: number, step: 1 | -1): number {
@@ -47,6 +53,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const playing = useRef(false)
   const played = useRef(0) // seconds actually played of the loaded track
   const lastTime = useRef<number | null>(null) // reference position for the next delta
+  const authEpoch = useRef(0) // bumped on every sign-in or sign-out (see streamUrl)
 
   const actions = useMemo(() => {
     const audio = () => audioRef.current
@@ -62,7 +69,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       loadedId.current = track.id
       played.current = 0
       lastTime.current = null
-      a.src = streamUrl(track.id)
+      a.src = streamUrl(track.id, authEpoch.current)
       try { a.currentTime = 0 } catch { /* not seekable yet: a new src starts at 0 anyway */ }
       setPosition(0)
       setDuration(track.durationMs === null ? null : track.durationMs / 1000)
@@ -89,6 +96,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
 
     const resetForAuthChange = () => {
+      authEpoch.current += 1
       const a = audio()
       if (a) {
         a.pause()
