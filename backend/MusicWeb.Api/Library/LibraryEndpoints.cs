@@ -10,9 +10,14 @@ public sealed record PlaylistNameRequest(string? Name);
 public sealed record AddPlaylistTrackRequest(Guid? TrackId, int? Position);
 public sealed record ReorderRequest(List<Guid>? TrackIds);
 public sealed record MembershipDto(bool Active);
+/// <summary>Liked track. When unavailable (hidden/deleted, or on a hidden album/artist) only the id is filled.</summary>
+public sealed record LikedTrackDto(Guid Id, bool IsAvailable, string? Title, Guid? AlbumId, string? ArtistName, int? DurationMs);
+public sealed record SavedAlbumDto(Guid Id, string Title, string? CoverKey, string ArtistName);
+public sealed record FollowedArtistDto(Guid Id, string Name, string? ImageKey);
 
 public static class LibraryEndpoints
 {
+    public const int ListLimit = 500;
     public const string LimitMessage = "Đã đạt giới hạn.";
     private const string BadNameMessage = "Tên playlist phải dài 1 đến 100 ký tự và không chứa ký tự điều khiển.";
 
@@ -36,6 +41,42 @@ public static class LibraryEndpoints
         var me = app.MapGroup("/api/me").RequireVerifiedUser();
 
         // Liked tracks, saved albums and follows: composite keys, idempotent PUT, DELETE of a missing row is 204.
+        // Library views (spec 7.5): newest first, capped. Tracks keep their row but flag availability; hidden
+        // albums and artists are omitted.
+        me.MapGet("/liked", async (CurrentUser u, AppDbContext db, CancellationToken ct) =>
+        {
+            var uid = u.User!.Id;
+            var rows = await db.LikedTracks.AsNoTracking().Where(x => x.UserId == uid)
+                .OrderByDescending(x => x.LikedAt).ThenBy(x => x.TrackId).Take(ListLimit)
+                .Select(x => new
+                {
+                    x.TrackId,
+                    Available = !x.Track!.IsHidden && x.Track.DeletedAt == null && !x.Track.Album!.IsHidden && !x.Track.Artist!.IsHidden,
+                    x.Track.Title, x.Track.AlbumId, ArtistName = x.Track.Artist!.Name, x.Track.DurationMs,
+                }).ToListAsync(ct);
+            return Results.Ok(rows.Select(r => r.Available
+                ? new LikedTrackDto(r.TrackId, true, r.Title, r.AlbumId, r.ArtistName, r.DurationMs)
+                : new LikedTrackDto(r.TrackId, false, null, null, null, null)).ToList());
+        });
+        me.MapGet("/saved-albums", async (CurrentUser u, AppDbContext db, CancellationToken ct) =>
+        {
+            var uid = u.User!.Id;
+            return Results.Ok(await db.SavedAlbums.AsNoTracking()
+                .Where(x => x.UserId == uid && !x.Album!.IsHidden && !x.Album.Artist!.IsHidden)
+                .OrderByDescending(x => x.SavedAt).ThenBy(x => x.AlbumId).Take(ListLimit)
+                .Select(x => new SavedAlbumDto(x.AlbumId, x.Album!.Title, x.Album.CoverKey, x.Album.Artist!.Name))
+                .ToListAsync(ct));
+        });
+        me.MapGet("/follows", async (CurrentUser u, AppDbContext db, CancellationToken ct) =>
+        {
+            var uid = u.User!.Id;
+            return Results.Ok(await db.FollowedArtists.AsNoTracking()
+                .Where(x => x.UserId == uid && !x.Artist!.IsHidden)
+                .OrderByDescending(x => x.FollowedAt).ThenBy(x => x.ArtistId).Take(ListLimit)
+                .Select(x => new FollowedArtistDto(x.ArtistId, x.Artist!.Name, x.Artist.ImageKey))
+                .ToListAsync(ct));
+        });
+
         me.MapGet("/liked/{trackId:guid}", async (Guid trackId, CurrentUser u, AppDbContext db, CancellationToken ct) =>
             Results.Ok(new MembershipDto(await db.LikedTracks.AnyAsync(x => x.UserId == u.User!.Id && x.TrackId == trackId, ct))));
         me.MapPut("/liked/{trackId:guid}", async (Guid trackId, CurrentUser u, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
@@ -108,8 +149,7 @@ public static class LibraryEndpoints
         });
         pl.MapDelete("/{id:guid}", async (Guid id, CurrentUser u, PlaylistService s, CancellationToken ct) =>
         {
-            await s.DeleteAsync(u.User!.Id, id, ct);
-            return Results.NoContent();
+            return await s.DeleteAsync(u.User!.Id, id, ct) == PlaylistResult.Ok ? Results.NoContent() : Results.NotFound();
         });
         pl.MapPost("/{id:guid}/tracks", async (Guid id, AddPlaylistTrackRequest req, CurrentUser u, PlaylistService s, CancellationToken ct) =>
         {

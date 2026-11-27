@@ -197,7 +197,7 @@ public class LibraryTests(AuthApiFactory factory) : IClassFixture<AuthApiFactory
         Assert.Equal(HttpStatusCode.NotFound, (await AddTrack(other, id, tracks[1])).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(other, HttpMethod.Delete, $"/api/me/playlists/{id}/tracks/{tracks[0]}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(other, HttpMethod.Put, $"/api/me/playlists/{id}/order", new { trackIds = new[] { tracks[0] } })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(other, HttpMethod.Delete, $"/api/me/playlists/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(other, HttpMethod.Delete, $"/api/me/playlists/{id}")).StatusCode);
 
         var after = await ReadPlaylist(owner, id);
         Assert.Equal("Private", after.GetProperty("name").GetString());
@@ -266,5 +266,83 @@ public class LibraryTests(AuthApiFactory factory) : IClassFixture<AuthApiFactory
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(c, HttpMethod.Post, "/api/me/playlists", new { name = new string('a', 101) })).StatusCode);
         var id = await CreatePlaylistAsync(c, "  trimmed  ");
         Assert.Equal("trimmed", (await ReadPlaylist(c, id)).GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task Liked_List_ReturnsOnlyCallersRows_NewestFirst_FlagsUnavailable_AndIsCapped()
+    {
+        var (user, c) = await SignedInAsync();
+        var (other, _) = await SignedInAsync();
+        var (_, _, t) = await SeedTracksAsync(503);
+        await using (var db = factory.CreateDbContext())
+        {
+            var now = DateTime.UtcNow;
+            for (var i = 0; i < 502; i++)
+                db.LikedTracks.Add(new LikedTrack { UserId = user.Id, TrackId = t[i], LikedAt = now.AddSeconds(i) });
+            db.LikedTracks.Add(new LikedTrack { UserId = other.Id, TrackId = t[502], LikedAt = now });
+            await db.SaveChangesAsync();
+            await db.Tracks.Where(x => x.Id == t[501]).ExecuteUpdateAsync(s => s.SetProperty(x => x.IsHidden, true));
+        }
+        var res = await c.GetAsync("/api/me/liked");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var json = await res.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(500, json.GetArrayLength());
+        Assert.Equal(t[501], json[0].GetProperty("id").GetGuid());
+        Assert.False(json[0].GetProperty("isAvailable").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, json[0].GetProperty("title").ValueKind);
+        Assert.Equal(t[500], json[1].GetProperty("id").GetGuid());
+        Assert.True(json[1].GetProperty("isAvailable").GetBoolean());
+        Assert.Equal("Lib Artist", json[1].GetProperty("artistName").GetString());
+        Assert.DoesNotContain(json.EnumerateArray(), e => e.GetProperty("id").GetGuid() == t[502]);
+        Assert.False(json[1].TryGetProperty("userId", out _));
+    }
+
+    [Fact]
+    public async Task SavedAlbums_List_ReturnsOnlyCallersRows_NewestFirst_OmitsHidden()
+    {
+        var (user, c) = await SignedInAsync();
+        var (other, _) = await SignedInAsync();
+        var (_, a1, _) = await SeedTracksAsync(0);
+        var (_, a2, _) = await SeedTracksAsync(0);
+        var (_, a3, _) = await SeedTracksAsync(0, hiddenAlbum: true);
+        await using (var db = factory.CreateDbContext())
+        {
+            var now = DateTime.UtcNow;
+            db.SavedAlbums.AddRange(
+                new SavedAlbum { UserId = user.Id, AlbumId = a1, SavedAt = now },
+                new SavedAlbum { UserId = user.Id, AlbumId = a2, SavedAt = now.AddMinutes(1) },
+                new SavedAlbum { UserId = user.Id, AlbumId = a3, SavedAt = now.AddMinutes(2) },
+                new SavedAlbum { UserId = other.Id, AlbumId = a1, SavedAt = now });
+            await db.SaveChangesAsync();
+        }
+        var json = await (await c.GetAsync("/api/me/saved-albums")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal([a2, a1], json.EnumerateArray().Select(e => e.GetProperty("id").GetGuid()).ToArray());
+        Assert.Equal("Lib Artist", json[0].GetProperty("artistName").GetString());
+        Assert.False(json[0].TryGetProperty("userId", out _));
+    }
+
+    [Fact]
+    public async Task Follows_List_ReturnsOnlyCallersRows_NewestFirst_OmitsHidden()
+    {
+        var (user, c) = await SignedInAsync();
+        var (other, _) = await SignedInAsync();
+        var (a1, _, _) = await SeedTracksAsync(0);
+        var (a2, _, _) = await SeedTracksAsync(0);
+        var hidden = Guid.NewGuid();
+        await using (var db = factory.CreateDbContext())
+        {
+            db.Artists.Add(new Artist { Id = hidden, Name = "Hidden", IsHidden = true, CreatedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+            var now = DateTime.UtcNow;
+            db.FollowedArtists.AddRange(
+                new FollowedArtist { UserId = user.Id, ArtistId = a1, FollowedAt = now },
+                new FollowedArtist { UserId = user.Id, ArtistId = a2, FollowedAt = now.AddMinutes(1) },
+                new FollowedArtist { UserId = user.Id, ArtistId = hidden, FollowedAt = now.AddMinutes(2) },
+                new FollowedArtist { UserId = other.Id, ArtistId = a1, FollowedAt = now });
+            await db.SaveChangesAsync();
+        }
+        var json = await (await c.GetAsync("/api/me/follows")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal([a2, a1], json.EnumerateArray().Select(e => e.GetProperty("id").GetGuid()).ToArray());
+        Assert.False(json[0].TryGetProperty("userId", out _));
     }
 }
