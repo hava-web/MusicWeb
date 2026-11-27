@@ -4,7 +4,7 @@ using MusicWeb.Api.Domain;
 
 namespace MusicWeb.Api.Auth;
 
-public sealed record SessionValidation(Session Session, User User, bool Renewed);
+public sealed record SessionValidation(Session Session, User User);
 
 /// <summary>
 /// Server-side sessions. The raw token is only ever in the client's cookie; the database stores its
@@ -37,24 +37,34 @@ public sealed class SessionService(AppDbContext db, TimeProvider clock)
         return (token, session.ExpiresAt);
     }
 
-    /// <summary>Returns the live session for a raw token, renewing its sliding expiry when due.</summary>
-    public async Task<SessionValidation?> ValidateAsync(string? token)
+    /// <summary>
+    /// Returns the live (unrevoked, unexpired) session for a raw token. Read only: sliding renewal is
+    /// a separate step (<see cref="RenewIfDueAsync"/>) so a request can be rejected without extending it.
+    /// </summary>
+    public async Task<SessionValidation?> FindAsync(string? token)
     {
         if (!SecureTokens.LooksValid(token)) return null;
         var hash = SecureTokens.Hash(token!);
         var now = Now;
-        var session = await db.Sessions.Include(s => s.User)
+        var session = await db.Sessions.AsNoTracking().Include(s => s.User)
             .SingleOrDefaultAsync(s => s.TokenHash == hash && s.RevokedAt == null && s.ExpiresAt > now);
-        if (session?.User is null) return null;
+        return session?.User is null ? null : new SessionValidation(session, session.User);
+    }
 
-        var renewed = false;
-        if (session.ExpiresAt - now < Lifetime - RenewInterval)
-        {
-            session.ExpiresAt = now + Lifetime;
-            await db.SaveChangesAsync();
-            renewed = true;
-        }
-        return new SessionValidation(session, session.User, renewed);
+    /// <summary>
+    /// Pushes the sliding expiry to now + <see cref="Lifetime"/> when the last renewal is more than
+    /// <see cref="RenewInterval"/> old. Returns the new expiry, or null when nothing was renewed. The
+    /// update is conditional, so a session revoked or expired meanwhile is never revived.
+    /// </summary>
+    public async Task<DateTime?> RenewIfDueAsync(Session session)
+    {
+        var now = Now;
+        if (session.ExpiresAt - now >= Lifetime - RenewInterval) return null;
+        var expires = now + Lifetime;
+        var updated = await db.Sessions
+            .Where(s => s.Id == session.Id && s.RevokedAt == null && s.ExpiresAt > now)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.ExpiresAt, expires));
+        return updated == 1 ? expires : null;
     }
 
     public async Task RevokeAsync(string? token)

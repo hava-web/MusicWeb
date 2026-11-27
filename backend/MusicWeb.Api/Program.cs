@@ -19,7 +19,11 @@ var app = builder.Build();
 // Build the dummy bcrypt hash at startup rather than on the first login.
 app.Services.GetRequiredService<PasswordHashing>();
 
+// Explicit so the middleware below can read the routed endpoint's metadata.
+app.UseRouting();
 app.UseRateLimiter();
+app.UseMiddleware<CurrentUserMiddleware>();
+app.UseAntiForgeryCheck();
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 app.MapPasswordAuth();

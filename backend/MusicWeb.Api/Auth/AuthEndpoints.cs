@@ -58,6 +58,8 @@ public static class AuthEndpoints
         services.AddSingleton<PasswordHashing>();
         services.AddSingleton<LoginEmailRateLimiter>();
         services.AddScoped<SessionService>();
+        services.AddScoped<CurrentUser>();
+        services.AddMusicWebAntiForgery();
         services.AddScoped<PasswordAuthService>();
 
         services.AddRateLimiter(o =>
@@ -98,7 +100,9 @@ public static class AuthEndpoints
                 RegisterOutcome.InvalidEmail => Results.BadRequest(new MessageResponse("Email không hợp lệ.")),
                 _ => Results.BadRequest(new MessageResponse($"Tên hiển thị phải có từ 1 đến {PasswordAuthService.MaxDisplayNameLength} ký tự.")),
             };
-        }).RequireRateLimiting(AuthIpPolicy);
+        }).RequireRateLimiting(AuthIpPolicy)
+          // Not session-bound: acts on no cookie authority and reveals nothing (always the same 202).
+          .WithMetadata(new SkipAntiForgeryCheckAttribute());
 
         g.MapPost("/verify-email", async (TokenRequest req, PasswordAuthService auth) =>
             await auth.VerifyEmailAsync(req.Token)
@@ -123,7 +127,10 @@ public static class AuthEndpoints
             var (token, expires) = await sessions.CreateAsync(user.Id);
             SessionService.WriteCookie(http.Response, token, expires);
             return Results.NoContent();
-        }).RequireRateLimiting(LoginIpPolicy);
+        }).RequireRateLimiting(LoginIpPolicy)
+          // Exempt by ruling: the caller has no session yet. Forged cross-site logins are blocked by the
+          // JSON-only body (a cross-origin application/json POST needs a CORS preflight, which we never grant).
+          .WithMetadata(new SkipAntiForgeryCheckAttribute());
 
         g.MapPost("/logout", async (HttpContext http, SessionService sessions) =>
         {
@@ -132,15 +139,13 @@ public static class AuthEndpoints
             return Results.NoContent();
         });
 
-        g.MapGet("/me", async (HttpContext http, SessionService sessions) =>
+        g.MapGet("/me", (CurrentUser current) =>
         {
-            var token = SessionService.ReadCookie(http.Request);
-            var current = await sessions.ValidateAsync(token);
-            if (current is null) return Results.Unauthorized();
-            if (current.Renewed) SessionService.WriteCookie(http.Response, token!, current.Session.ExpiresAt);
-            var u = current.User;
+            if (current.User is not { } u) return Results.Unauthorized();
             return Results.Ok(new MeResponse(u.Id, u.Email, u.DisplayName, u.Role.ToString(), u.AuthProvider.ToString()));
         });
+
+        g.MapCsrfToken();
 
         g.MapPost("/forgot-password", async (EmailRequest req, PasswordAuthService auth) =>
         {

@@ -36,7 +36,7 @@ public sealed class MutableTimeProvider : TimeProvider
     public override DateTimeOffset GetUtcNow() => DateTimeOffset.UtcNow.AddTicks(Interlocked.Read(ref _offsetTicks));
 }
 
-public sealed class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly PostgreSqlContainer _db = new PostgreSqlBuilder("postgres:16-alpine").Build();
 
@@ -104,11 +104,34 @@ public class PasswordAuthTests(AuthApiFactory factory) : IClassFixture<AuthApiFa
     private static Task<HttpResponseMessage> Login(HttpClient c, string email, string password) =>
         c.PostAsJsonAsync("/api/auth/login", new { email, password });
 
-    private async Task RegisterAndVerify(HttpClient c, string email, string password = Password)
+    /// <summary>
+    /// POSTs JSON with a fresh X-XSRF-TOKEN. With <paramref name="manualCookie"/> null the client's
+    /// cookie container carries the anti-forgery cookie; otherwise (a client with cookies off) the
+    /// given cookie string plus the anti-forgery cookie are sent by hand.
+    /// </summary>
+    private static async Task<HttpResponseMessage> Post(HttpClient c, string url, object body, string? manualCookie = null)
+    {
+        var csrf = new HttpRequestMessage(HttpMethod.Get, "/api/auth/csrf");
+        if (!string.IsNullOrEmpty(manualCookie)) csrf.Headers.Add("Cookie", manualCookie);
+        var csrfRes = await c.SendAsync(csrf);
+        Assert.Equal(HttpStatusCode.OK, csrfRes.StatusCode);
+        var token = (await csrfRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
+
+        var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        req.Headers.Add("X-XSRF-TOKEN", token);
+        if (manualCookie is not null)
+        {
+            var xsrf = csrfRes.Headers.GetValues("Set-Cookie").Single(h => h.StartsWith("mw_xsrf=")).Split(';')[0];
+            req.Headers.Add("Cookie", string.IsNullOrEmpty(manualCookie) ? xsrf : $"{manualCookie}; {xsrf}");
+        }
+        return await c.SendAsync(req);
+    }
+
+    private async Task RegisterAndVerify(HttpClient c, string email, string password = Password, string? manualCookie = null)
     {
         Assert.Equal(HttpStatusCode.Accepted, (await Register(c, email, password)).StatusCode);
         var token = LastTokenFor(email, "/verify-email");
-        var verify = await c.PostAsJsonAsync("/api/auth/verify-email", new { token });
+        var verify = await Post(c, "/api/auth/verify-email", new { token }, manualCookie);
         Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
     }
 
@@ -153,14 +176,14 @@ public class PasswordAuthTests(AuthApiFactory factory) : IClassFixture<AuthApiFa
         var victimLink = LastTokenFor(email, "/verify-email");
         Assert.NotEqual(attackerLink, victimLink);
 
-        var verify = await c.PostAsJsonAsync("/api/auth/verify-email", new { token = victimLink });
+        var verify = await Post(c, "/api/auth/verify-email", new { token = victimLink });
         Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await Login(c, email, attackerPassword)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await Login(c, email, victimPassword)).StatusCode);
 
         // The attacker's link (sitting in the victim's inbox) can no longer change the password.
-        var late = await c.PostAsJsonAsync("/api/auth/verify-email", new { token = attackerLink });
+        var late = await Post(c, "/api/auth/verify-email", new { token = attackerLink });
         Assert.Equal(HttpStatusCode.BadRequest, late.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Login(c, email, attackerPassword)).StatusCode);
     }
@@ -200,7 +223,7 @@ public class PasswordAuthTests(AuthApiFactory factory) : IClassFixture<AuthApiFa
         // Use the first (owner's) link, i.e. the one carrying Password.
         var first = factory.Emails.Sent.First(m => m.To == email && m.Body.Contains("/verify-email"));
         var token = Regex.Match(first.Body, @"/verify-email\?token=([A-Za-z0-9_-]+)").Groups[1].Value;
-        var verify = await c.PostAsJsonAsync("/api/auth/verify-email", new { token });
+        var verify = await Post(c, "/api/auth/verify-email", new { token });
         Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
     }
 
@@ -268,7 +291,7 @@ public class PasswordAuthTests(AuthApiFactory factory) : IClassFixture<AuthApiFa
     {
         var c = factory.NewClient(handleCookies: false);
         var email = UniqueEmail();
-        await RegisterAndVerify(c, email);
+        await RegisterAndVerify(c, email, manualCookie: "");
 
         var response = await Login(c, email, Password);
 
@@ -296,7 +319,7 @@ public class PasswordAuthTests(AuthApiFactory factory) : IClassFixture<AuthApiFa
     {
         var c = factory.NewClient(handleCookies: false);
         var email = UniqueEmail();
-        await RegisterAndVerify(c, email);
+        await RegisterAndVerify(c, email, manualCookie: "");
         var login = await Login(c, email, Password);
         var cookie = login.Headers.GetValues("Set-Cookie").Single(h => h.StartsWith("mw_session=")).Split(';')[0];
 
@@ -309,7 +332,11 @@ public class PasswordAuthTests(AuthApiFactory factory) : IClassFixture<AuthApiFa
 
         Assert.Equal(HttpStatusCode.OK, (await c.SendAsync(WithCookie(HttpMethod.Get, "/api/auth/me"))).StatusCode);
 
-        var logout = await c.SendAsync(WithCookie(HttpMethod.Post, "/api/auth/logout"));
+        // Without the anti-forgery header the logout is refused and the session survives.
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.SendAsync(WithCookie(HttpMethod.Post, "/api/auth/logout"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.SendAsync(WithCookie(HttpMethod.Get, "/api/auth/me"))).StatusCode);
+
+        var logout = await Post(c, "/api/auth/logout", new { }, cookie);
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
         var cleared = logout.Headers.GetValues("Set-Cookie").Single(h => h.StartsWith("mw_session="));
         Assert.Contains("expires=Thu, 01 Jan 1970", cleared, StringComparison.OrdinalIgnoreCase);
@@ -328,21 +355,21 @@ public class PasswordAuthTests(AuthApiFactory factory) : IClassFixture<AuthApiFa
 
         // Unknown email: same 202, nothing sent.
         var sentBefore = factory.Emails.Sent.Count;
-        var unknown = await c.PostAsJsonAsync("/api/auth/forgot-password", new { email = UniqueEmail("nobody") });
+        var unknown = await Post(c, "/api/auth/forgot-password", new { email = UniqueEmail("nobody") });
         Assert.Equal(HttpStatusCode.Accepted, unknown.StatusCode);
         Assert.Equal(sentBefore, factory.Emails.Sent.Count);
 
         // Token older than 60 minutes is rejected.
-        var forgot = await c.PostAsJsonAsync("/api/auth/forgot-password", new { email = email.ToUpperInvariant() });
+        var forgot = await Post(c, "/api/auth/forgot-password", new { email = email.ToUpperInvariant() });
         Assert.Equal(HttpStatusCode.Accepted, forgot.StatusCode);
         Assert.Equal(await unknown.Content.ReadAsStringAsync(), await forgot.Content.ReadAsStringAsync());
         var expired = LastTokenFor(email, "/reset-password");
         factory.Clock.Advance(TimeSpan.FromMinutes(61));
-        var late = await c.PostAsJsonAsync("/api/auth/reset-password", new { token = expired, newPassword = "brand new password" });
+        var late = await Post(c, "/api/auth/reset-password", new { token = expired, newPassword = "brand new password" });
         Assert.Equal(HttpStatusCode.BadRequest, late.StatusCode);
 
         // A fresh token still works at 59 minutes, once.
-        await c.PostAsJsonAsync("/api/auth/forgot-password", new { email });
+        await Post(c, "/api/auth/forgot-password", new { email });
         var token = LastTokenFor(email, "/reset-password");
         Assert.NotEqual(expired, token);
         await using (var db = factory.CreateDbContext())
@@ -352,9 +379,9 @@ public class PasswordAuthTests(AuthApiFactory factory) : IClassFixture<AuthApiFa
             Assert.Contains(Sha256Hex(token), stored);
         }
         factory.Clock.Advance(TimeSpan.FromMinutes(59));
-        var ok = await c.PostAsJsonAsync("/api/auth/reset-password", new { token, newPassword = "brand new password" });
+        var ok = await Post(c, "/api/auth/reset-password", new { token, newPassword = "brand new password" });
         Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode);
-        var again = await c.PostAsJsonAsync("/api/auth/reset-password", new { token, newPassword = "another new password" });
+        var again = await Post(c, "/api/auth/reset-password", new { token, newPassword = "another new password" });
         Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await Login(c, email, Password)).StatusCode);
@@ -369,9 +396,9 @@ public class PasswordAuthTests(AuthApiFactory factory) : IClassFixture<AuthApiFa
         await RegisterAndVerify(c, email);
         Assert.Equal(HttpStatusCode.NoContent, (await Login(c, email, Password)).StatusCode);
 
-        await c.PostAsJsonAsync("/api/auth/forgot-password", new { email });
+        await Post(c, "/api/auth/forgot-password", new { email });
         var token = LastTokenFor(email, "/reset-password");
-        var reset = await c.PostAsJsonAsync("/api/auth/reset-password", new { token, newPassword = "brand new password" });
+        var reset = await Post(c, "/api/auth/reset-password", new { token, newPassword = "brand new password" });
         Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/auth/me")).StatusCode);
