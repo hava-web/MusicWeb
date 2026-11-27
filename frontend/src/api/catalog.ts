@@ -1,0 +1,50 @@
+import { apiFetch } from '../auth/api'
+import type { PlayableTrack } from '../player/PlayerContext'
+
+export type TrackDto = {
+  id: string; title: string; artistId: string; artistName: string; albumId: string; albumTitle: string
+  coverKey: string | null; durationMs: number; playsCount: number
+}
+export type AlbumSummaryDto = {
+  id: string; title: string; artistId: string; artistName: string; releaseYear: number | null; coverKey: string | null
+}
+export type ArtistSummaryDto = { id: string; name: string; imageKey: string | null }
+export type SearchResponse = { tracks: TrackDto[]; albums: AlbumSummaryDto[]; artists: ArtistSummaryDto[] }
+export type ArtistPageDto = {
+  id: string; name: string; bio: string | null; imageKey: string | null; topTracks: TrackDto[]; albums: AlbumSummaryDto[]
+}
+export type AlbumPageDto = {
+  id: string; title: string; artistId: string; artistName: string; releaseYear: number | null; coverKey: string | null
+  tracks: TrackDto[]
+}
+export type ShelfItemDto = {
+  type: 'track' | 'album' | 'artist'; id: string; title: string; subtitle: string | null
+  imageKey: string | null; albumId: string | null; durationMs: number | null
+}
+export type ShelfDto = { id: string; title: string; items: ShelfItemDto[] }
+export type HomeResponse = { shelves: ShelfDto[] }
+
+async function get<T>(path: string): Promise<T> {
+  const res = await apiFetch(path)
+  if (!res.ok) throw new Error(String(res.status))
+  return (await res.json()) as T
+}
+
+export const fetchHome = () => get<HomeResponse>('/api/home')
+export const fetchSearch = (q: string) => get<SearchResponse>(`/api/search?q=${encodeURIComponent(q)}`)
+export const fetchArtist = (id: string) => get<ArtistPageDto>(`/api/artists/${encodeURIComponent(id)}`)
+export const fetchAlbum = (id: string) => get<AlbumPageDto>(`/api/albums/${encodeURIComponent(id)}`)
+
+export async function fetchFollowing(artistId: string): Promise<boolean> {
+  return (await get<{ active: boolean }>(`/api/me/follows/${encodeURIComponent(artistId)}`)).active
+}
+
+export async function setFollowing(artistId: string, follow: boolean): Promise<void> {
+  const res = await apiFetch(`/api/me/follows/${encodeURIComponent(artistId)}`, { method: follow ? 'PUT' : 'DELETE' })
+  if (!res.ok) throw new Error(String(res.status))
+}
+
+/** The catalog only returns visible tracks, so every track it returns is playable. */
+export const toPlayable = (t: Pick<TrackDto, 'id' | 'title' | 'artistName' | 'durationMs'>): PlayableTrack => ({
+  id: t.id, title: t.title, artistName: t.artistName, durationMs: t.durationMs, isAvailable: true,
+})
