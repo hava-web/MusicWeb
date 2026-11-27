@@ -1,4 +1,7 @@
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export const API_URL = 'http://localhost:5080'
 export const WEB_URL = 'http://localhost:5173'
@@ -8,7 +11,7 @@ export const ADMIN = { email: 'admin@local.test', password: 'e2e-throwaway-admin
 
 export const LOG_FILE = path.join(__dirname, '.logs', 'backend.log')
 export const MEDIA_ROOT = path.join(__dirname, '.media')
-export const SAMPLE_MP3 = path.join(__dirname, '..', 'backend', 'MusicWeb.Api.Tests', 'Fixtures', 'sample-40s.mp3')
+export const SAMPLE_MP3 = path.join(__dirname, '..', '..', 'backend', 'MusicWeb.Api.Tests', 'Fixtures', 'sample-40s.mp3')
 
 /** Fixed ids from seed.sql. */
 export const SEED = {

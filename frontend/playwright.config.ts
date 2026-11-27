@@ -1,8 +1,11 @@
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@playwright/test'
 import { ADMIN, API_URL, MEDIA_ROOT, WEB_URL } from './e2e/env'
 
-const root = __dirname
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+// This file lives in frontend/, next to e2e/. The backend is run from the repository root.
+const root = path.resolve(__dirname, '..')
 
 // Local test values only: the e2e database is dropped and recreated on every run.
 const backendEnv = {
@@ -21,7 +24,7 @@ const backendEnv = {
 }
 
 export default defineConfig({
-  testDir: path.join(root, 'e2e'),
+  testDir: path.join(__dirname, 'e2e'),
   fullyParallel: false,
   workers: 1, // one shared database and backend
   timeout: 120_000,
@@ -42,7 +45,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'bash e2e/start-backend.sh',
-      cwd: root,
+      cwd: __dirname,
       url: `${API_URL}/api/health`,
       env: backendEnv,
       timeout: 240_000,
@@ -50,7 +53,7 @@ export default defineConfig({
     },
     {
       command: 'npm run dev -- --port 5173 --strictPort',
-      cwd: path.join(root, 'frontend'),
+      cwd: __dirname,
       url: WEB_URL,
       timeout: 60_000,
       reuseExistingServer: false,

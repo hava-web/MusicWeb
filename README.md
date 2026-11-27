@@ -1,7 +1,7 @@
 # MusicWeb
 
 A music streaming web app: a .NET 11 API (`backend/`), a React + Vite frontend (`frontend/`), PostgreSQL in
-Docker, and Playwright end-to-end checks (`e2e/`).
+Docker, and Playwright end-to-end checks (`frontend/e2e/`).
 
 ## Requirements
 
@@ -57,19 +57,19 @@ migrates, seeds the admin and exits.
 ```sh
 dotnet test backend/MusicWeb.Api.Tests            # backend (needs Docker and FFmpeg)
 cd frontend && npx vitest run && npm run build    # frontend unit tests and type-checked build
-npm install && npx playwright test                # end-to-end, from the repository root
+cd frontend && npm install && npm run e2e         # end-to-end, from frontend/
 ```
 
 The E2E run (`playwright.config.ts`, Playwright 1.65.1) starts the whole stack itself, so stop any backend on
 port 5080 and Vite server on 5173 first. Each run:
 
-1. `e2e/start-backend.sh` starts the compose database, drops and recreates a dedicated database
-   `musicweb_e2e`, empties `e2e/.media/`, runs `seed-admin` (migrate and create the admin
-   `admin@local.test` with a throwaway password set in `e2e/env.ts`), inserts the catalog rows from
-   `e2e/seed.sql` (one artist, two albums, one genre: there are no admin endpoints for these), then runs
-   the API on port 5080 with its output in `e2e/.logs/backend.log`.
+1. `frontend/e2e/start-backend.sh` starts the compose database, drops and recreates a dedicated database
+   `musicweb_e2e`, empties `frontend/e2e/.media/`, runs `seed-admin` (migrate and create the admin
+   `admin@local.test` with a throwaway password set in `frontend/e2e/env.ts`), inserts the catalog rows from
+   `frontend/e2e/seed.sql` (one artist, two albums, one genre: there are no admin endpoints for these), then runs
+   the API on port 5080 with its output in `frontend/e2e/.logs/backend.log`.
 2. Vite is started on port 5173.
-3. `e2e/seed.setup.ts` uploads `backend/MusicWeb.Api.Tests/Fixtures/sample-40s.mp3` through the admin form.
+3. `frontend/e2e/seed.setup.ts` uploads `backend/MusicWeb.Api.Tests/Fixtures/sample-40s.mp3` through the admin form.
 4. The scenarios run in the installed Google Chrome (`channel: 'chrome'`), headless:
    - `guest-preview.spec.ts`: a guest plays a track from an album, playback stops at 30 seconds and the
      sign-in prompt opens.
@@ -77,7 +77,7 @@ port 5080 and Vite server on 5173 first. Each run:
      admin the full file. A new user registers, verifies through the link read from the backend log, signs
      in, adds a track to a playlist, signs out and in again, and the playlist still holds the track.
 
-`e2e/.logs/`, `e2e/.media/`, `test-results/` and `playwright-report/` are git-ignored.
+`frontend/e2e/.logs/`, `frontend/e2e/.media/`, `test-results/` and `playwright-report/` are git-ignored.
 
 ## Media storage
 
