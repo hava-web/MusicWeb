@@ -15,7 +15,7 @@ using MusicWeb.Api.Domain;
 namespace MusicWeb.Api.Tests;
 
 /// <summary>Host with ADMIN_EMAIL / ADMIN_PASSWORD set, so the startup seed creates the admin.</summary>
-public sealed class AdminApiFactory : AuthApiFactory
+public class AdminApiFactory : AuthApiFactory
 {
     public const string AdminEmail = "Boss@Example.com";
     public const string AdminPassword = "seeded admin password";

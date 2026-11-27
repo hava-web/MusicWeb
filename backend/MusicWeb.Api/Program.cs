@@ -4,6 +4,7 @@ using MusicWeb.Api.Auth;
 using MusicWeb.Api.Catalog;
 using MusicWeb.Api.Data;
 using MusicWeb.Api.Email;
+using MusicWeb.Api.Media;
 
 const string DefaultConnectionString = "Host=localhost;Port=5432;Database=musicweb;Username=musicweb;Password=musicweb";
 
@@ -17,6 +18,7 @@ builder.Services.AddSingleton<IEmailSender, ConsoleEmailSender>();
 builder.Services.AddPasswordAuth(builder.Configuration);
 builder.Services.AddGoogleAuth(builder.Configuration);
 builder.Services.AddCatalog();
+builder.Services.AddMedia(builder.Configuration);
 
 var app = builder.Build();
 
@@ -48,8 +50,9 @@ app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 app.MapPasswordAuth();
 app.MapGoogleAuth();
 app.MapCatalog();
-app.MapGroup("/api/admin").RequireAdmin()
-    .MapGet("/ping", () => Results.Ok(new { status = "ok" }));
+var admin = app.MapGroup("/api/admin").RequireAdmin();
+admin.MapGet("/ping", () => Results.Ok(new { status = "ok" }));
+admin.MapAdminUploads();
 
 app.Run();
 

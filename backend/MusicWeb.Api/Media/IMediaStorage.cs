@@ -1,0 +1,45 @@
+namespace MusicWeb.Api.Media;
+
+/// <summary>
+/// Media file store addressed by server-generated keys such as <c>full/{trackId}.mp3</c>,
+/// <c>preview/{trackId}.m4a</c> and <c>cover/{trackId}.png</c>. Implementations reject any key that is
+/// not a plain relative path (no <c>..</c>, no rooted path, no backslash).
+/// </summary>
+public interface IMediaStorage
+{
+    /// <summary>Writes a new object. Fails if the key already exists.</summary>
+    Task SaveAsync(string key, Stream content, CancellationToken ct = default);
+
+    /// <summary>Removes the object if present.</summary>
+    Task DeleteAsync(string key, CancellationToken ct = default);
+
+    Task<bool> ExistsAsync(string key, CancellationToken ct = default);
+}
+
+public sealed class MediaOptions
+{
+    public const string Section = "Media";
+
+    /// <summary>Storage root for <see cref="LocalMediaStorage"/>; relative paths resolve against the content root.</summary>
+    public string Root { get; set; } = "./media";
+    public string FfmpegPath { get; set; } = "ffmpeg";
+    public string FfprobePath { get; set; } = "ffprobe";
+    public int ProcessTimeoutSeconds { get; set; } = 60;
+}
+
+public static class MediaServices
+{
+    public static IServiceCollection AddMedia(this IServiceCollection services, IConfiguration config)
+    {
+        services.Configure<MediaOptions>(config.GetSection(MediaOptions.Section));
+        services.AddSingleton<IMediaStorage>(sp =>
+        {
+            var root = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<MediaOptions>>().Value.Root;
+            var env = sp.GetRequiredService<IWebHostEnvironment>();
+            return new LocalMediaStorage(Path.GetFullPath(root, env.ContentRootPath));
+        });
+        services.AddSingleton<IFfmpegRunner, ProcessFfmpegRunner>();
+        services.AddSingleton<PreviewCutter>();
+        return services;
+    }
+}
