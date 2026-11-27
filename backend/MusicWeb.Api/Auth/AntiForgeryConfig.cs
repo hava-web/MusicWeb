@@ -6,6 +6,13 @@ namespace MusicWeb.Api.Auth;
 public sealed class SkipAntiForgeryCheckAttribute : Attribute;
 
 /// <summary>
+/// Endpoint metadata: this endpoint does not act on the caller's session (account recovery, which is
+/// authorised by an emailed token). It still needs the anti-forgery header, but a dead session cookie
+/// does not turn it into a 401, so a browser left with a revoked cookie can still recover the account.
+/// </summary>
+public sealed class NotSessionBoundAttribute : Attribute;
+
+/// <summary>
 /// Anti-forgery (spec 5.4) via ASP.NET Core <see cref="IAntiforgery"/>, double-submit style: the
 /// cookie half lives in <see cref="CookieName"/>, the request half is fetched from
 /// <c>GET /api/auth/csrf</c> and sent back in the <see cref="HeaderName"/> header.
@@ -52,10 +59,14 @@ public static class AntiForgeryConfig
             }
             // A session cookie that no longer resolves (expired, revoked, garbage) means the user was
             // signed out: answer 401 like every other unauthenticated call, not a token error, so the
-            // client shows the login prompt (spec 10). Requests without the cookie are unaffected.
+            // client shows the login prompt (spec 10), and clear the dead cookie so the browser goes
+            // back to being a guest. Requests without the cookie, and endpoints not bound to the
+            // session, are unaffected.
             if (SessionService.ReadCookie(http.Request) is not null
+                && http.GetEndpoint()?.Metadata.GetMetadata<NotSessionBoundAttribute>() is null
                 && !http.RequestServices.GetRequiredService<CurrentUser>().IsAuthenticated)
             {
+                SessionService.ClearCookie(http.Response);
                 http.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 return;
             }

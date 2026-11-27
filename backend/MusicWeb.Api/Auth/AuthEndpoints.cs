@@ -108,7 +108,8 @@ public static class AuthEndpoints
             await auth.VerifyEmailAsync(req.Token)
                 ? Results.NoContent()
                 : Results.BadRequest(new MessageResponse("Liên kết xác minh không hợp lệ hoặc đã hết hạn.")))
-            .RequireRateLimiting(AuthIpPolicy);
+            .RequireRateLimiting(AuthIpPolicy)
+            .WithMetadata(new NotSessionBoundAttribute());
 
         g.MapPost("/login", async (LoginRequest req, HttpContext http, PasswordAuthService auth,
             SessionService sessions, LoginEmailRateLimiter emailLimiter) =>
@@ -151,7 +152,8 @@ public static class AuthEndpoints
         {
             await auth.ForgotPasswordAsync(req.Email);
             return Results.Json(new MessageResponse(ForgotAcceptedMessage), statusCode: StatusCodes.Status202Accepted);
-        }).RequireRateLimiting(AuthIpPolicy);
+        }).RequireRateLimiting(AuthIpPolicy)
+          .WithMetadata(new NotSessionBoundAttribute());
 
         g.MapPost("/reset-password", async (ResetPasswordRequest req, PasswordAuthService auth) =>
             await auth.ResetPasswordAsync(req.Token, req.NewPassword) switch
@@ -159,7 +161,8 @@ public static class AuthEndpoints
                 ResetOutcome.Done => Results.NoContent(),
                 ResetOutcome.InvalidPassword => Results.BadRequest(new MessageResponse($"Mật khẩu phải có từ {PasswordHashing.MinLength} đến {PasswordHashing.MaxLength} ký tự.")),
                 _ => Results.BadRequest(new MessageResponse("Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.")),
-            }).RequireRateLimiting(AuthIpPolicy);
+            }).RequireRateLimiting(AuthIpPolicy)
+            .WithMetadata(new NotSessionBoundAttribute());
 
         return app;
     }

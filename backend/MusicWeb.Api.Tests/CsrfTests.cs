@@ -211,21 +211,81 @@ public class CsrfTests(CsrfApiFactory factory) : IClassFixture<CsrfApiFactory>
         Assert.Equal("", await res.Content.ReadAsStringAsync());
 
         // Revoked elsewhere (e.g. logout in another tab); the browser still holds the cookie.
-        var revoked = await LoggedInClient();
-        var id = await MeId(revoked);
-        var revokedToken = await CsrfToken(revoked);
-        await using (var db = factory.CreateDbContext())
-            await db.Sessions.Where(s => s.UserId == id)
-                .ExecuteUpdateAsync(u => u.SetProperty(s => s.RevokedAt, DateTime.UtcNow));
+        // Each request clears the dead cookie, so every case gets its own freshly revoked session.
+        async Task<(HttpClient Client, string Token)> Revoked()
+        {
+            var client = await LoggedInClient();
+            var userId = await MeId(client);
+            var t = await CsrfToken(client);
+            await RevokeAll(userId);
+            return (client, t);
+        }
         foreach (var method in new[] { "POST", "PUT", "PATCH", "DELETE" })
-            Assert.Equal(HttpStatusCode.Unauthorized, (await revoked.SendAsync(Req(method, "/api/me/probe", revokedToken))).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await revoked.SendAsync(Req("POST", "/api/me/probe"))).StatusCode);
+        {
+            var (client, t) = await Revoked();
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(Req(method, "/api/me/probe", t))).StatusCode);
+        }
+        var (noToken, _) = await Revoked();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await noToken.SendAsync(Req("POST", "/api/me/probe"))).StatusCode);
+        var (revoked, _) = await Revoked();
 
         // Exempt endpoints keep their behaviour: login with the dead cookie reaches the endpoint
         // (its own generic failure body, not the middleware's empty 401) and can sign in again.
         var wrong = await revoked.PostAsJsonAsync("/api/auth/login", new { email = UniqueEmail(), password = Password });
         Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
         Assert.Contains(AuthEndpoints.LoginFailedMessage, await wrong.Content.ReadAsStringAsync());
+    }
+
+    private async Task RevokeAll(Guid userId)
+    {
+        await using var db = factory.CreateDbContext();
+        await db.Sessions.Where(s => s.UserId == userId)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.RevokedAt, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public async Task DeadSessionCookie_401_ClearsTheCookie()
+    {
+        var c = await LoggedInClient();
+        var id = await MeId(c);
+        var token = await CsrfToken(c);
+        await RevokeAll(id);
+
+        var res = await c.SendAsync(Req("POST", "/api/me/probe", token));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
+        Assert.Equal("", await res.Content.ReadAsStringAsync());
+        var cleared = Assert.Single(res.Headers.GetValues("Set-Cookie"), h => h.StartsWith("mw_session="));
+        Assert.Contains("expires=Thu, 01 Jan 1970", cleared, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path=/", cleared, StringComparison.OrdinalIgnoreCase);
+        // The browser dropped it, so the next write is an ordinary guest request.
+        Assert.Equal(HttpStatusCode.OK, (await c.SendAsync(Req("POST", "/api/me/probe", await CsrfToken(c)))).StatusCode);
+    }
+
+    [Fact]
+    public async Task AccountRecovery_WithDeadSessionCookie_IsNotBlocked()
+    {
+        var c = await LoggedInClient();
+        var id = await MeId(c);
+        string email;
+        await using (var db = factory.CreateDbContext())
+            email = await db.Users.Where(u => u.Id == id).Select(u => u.Email).SingleAsync();
+        await RevokeAll(id); // e.g. a password reset done in another browser
+        var token = await CsrfToken(c); // fetched while still holding the dead cookie
+
+        var forgot = new HttpRequestMessage(HttpMethod.Post, "/api/auth/forgot-password") { Content = JsonContent.Create(new { email }) };
+        forgot.Headers.Add(Header, token);
+        Assert.Equal(HttpStatusCode.Accepted, (await c.SendAsync(forgot)).StatusCode);
+
+        var resetToken = Regex.Match(factory.Emails.Sent.Last(m => m.To == email && m.Body.Contains("/reset-password")).Body,
+            @"/reset-password\?token=([A-Za-z0-9_-]+)").Groups[1].Value;
+        var reset = new HttpRequestMessage(HttpMethod.Post, "/api/auth/reset-password")
+            { Content = JsonContent.Create(new { token = resetToken, newPassword = "brand new password" }) };
+        reset.Headers.Add(Header, token);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.SendAsync(reset)).StatusCode);
+
+        // Recovery endpoints still need the anti-forgery header.
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.SendAsync(Req("POST", "/api/auth/forgot-password"))).StatusCode);
     }
 
     [Fact]
