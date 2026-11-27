@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { postForgotPassword } from '../auth/api'
+import { FORGOT_NEUTRAL, postForgotPassword } from '../auth/api'
 import { Link } from '../app/router'
-
-const NEUTRAL = 'Nếu email này có tài khoản, chúng tôi đã gửi liên kết đặt lại mật khẩu.'
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -16,7 +14,7 @@ export function ForgotPasswordPage() {
     setError(null)
     const result = await postForgotPassword(email)
     setBusy(false)
-    if (result.ok) setNotice(NEUTRAL)
+    if (result.ok) setNotice(FORGOT_NEUTRAL)
     else setError(result.message)
   }
 

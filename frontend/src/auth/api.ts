@@ -57,19 +57,20 @@ export async function apiFetch(path: string, options: ApiOptions = {}): Promise<
 const post = (path: string, body?: unknown, options: ApiOptions = {}) =>
   apiFetch(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), ...options })
 
-async function messageOf(res: Response, fallback: string): Promise<string> {
-  try {
-    const data = (await res.json()) as { message?: string }
-    return data.message || fallback
-  } catch {
-    return fallback
-  }
-}
-
 export const LOGIN_FAILED = 'Email hoặc mật khẩu không đúng.'
 export const REGISTER_NEUTRAL =
   'Không thể đăng ký với email này. Nếu bạn đã có tài khoản, hãy thử đăng nhập.'
-const GENERIC_ERROR = 'Đã có lỗi xảy ra. Thử lại sau.'
+export const FORGOT_NEUTRAL = 'Nếu email này có tài khoản, chúng tôi đã gửi liên kết đặt lại mật khẩu.'
+export const ERROR_RATE_LIMITED = 'Quá nhiều lần thử. Vui lòng đợi rồi thử lại.'
+export const ERROR_INVALID = 'Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.'
+export const ERROR_GENERIC = 'Có lỗi xảy ra. Thử lại sau.'
+
+/** Fixed copy by HTTP status. Server response bodies are never shown. */
+function errorFor(status: number): string {
+  if (status === 429) return ERROR_RATE_LIMITED
+  if (status === 400) return ERROR_INVALID
+  return ERROR_GENERIC
+}
 
 export type Result = { ok: true; message?: string } | { ok: false; message: string }
 
@@ -80,13 +81,22 @@ export async function fetchMe(): Promise<User | null> {
   return (await res.json()) as User
 }
 
-export async function postLogin(email: string, password: string): Promise<Result> {
-  const res = await post('/api/auth/login', { email, password })
-  resetCsrfToken() // session changed: fetch a token bound to the new session
-  if (res.ok) return { ok: true }
-  if (res.status === 429) return { ok: false, message: await messageOf(res, GENERIC_ERROR) }
-  return { ok: false, message: LOGIN_FAILED }
+async function guarded(run: () => Promise<Result>): Promise<Result> {
+  try {
+    return await run()
+  } catch {
+    return { ok: false, message: ERROR_GENERIC } // offline, CSRF fetch failure, etc.
+  }
 }
+
+export const postLogin = (email: string, password: string): Promise<Result> =>
+  guarded(async () => {
+    const res = await post('/api/auth/login', { email, password })
+    resetCsrfToken() // session changed: fetch a token bound to the new session
+    if (res.ok) return { ok: true }
+    if (res.status === 429 || res.status >= 500) return { ok: false, message: errorFor(res.status) }
+    return { ok: false, message: LOGIN_FAILED }
+  })
 
 export async function postLogout(): Promise<void> {
   // 401 means the session is already gone: treated as logged out.
@@ -94,25 +104,26 @@ export async function postLogout(): Promise<void> {
   resetCsrfToken()
 }
 
-export async function postRegister(email: string, password: string, displayName: string): Promise<Result> {
-  const res = await post('/api/auth/register', { email, password, displayName })
-  if (res.status === 202) return { ok: true, message: REGISTER_NEUTRAL }
-  return { ok: false, message: await messageOf(res, GENERIC_ERROR) }
-}
+export const postRegister = (email: string, password: string, displayName: string): Promise<Result> =>
+  guarded(async () => {
+    const res = await post('/api/auth/register', { email, password, displayName })
+    return res.status === 202 ? { ok: true, message: REGISTER_NEUTRAL } : { ok: false, message: errorFor(res.status) }
+  })
 
-export async function postVerifyEmail(token: string): Promise<Result> {
-  const res = await post('/api/auth/verify-email', { token })
-  return res.ok ? { ok: true } : { ok: false, message: await messageOf(res, GENERIC_ERROR) }
-}
+export const postVerifyEmail = (token: string): Promise<Result> =>
+  guarded(async () => {
+    const res = await post('/api/auth/verify-email', { token })
+    return res.ok ? { ok: true } : { ok: false, message: errorFor(res.status) }
+  })
 
-export async function postForgotPassword(email: string): Promise<Result> {
-  const res = await post('/api/auth/forgot-password', { email })
-  return res.ok || res.status === 202
-    ? { ok: true, message: await messageOf(res, '') }
-    : { ok: false, message: await messageOf(res, GENERIC_ERROR) }
-}
+export const postForgotPassword = (email: string): Promise<Result> =>
+  guarded(async () => {
+    const res = await post('/api/auth/forgot-password', { email })
+    return res.ok ? { ok: true, message: FORGOT_NEUTRAL } : { ok: false, message: errorFor(res.status) }
+  })
 
-export async function postResetPassword(token: string, newPassword: string): Promise<Result> {
-  const res = await post('/api/auth/reset-password', { token, newPassword })
-  return res.ok ? { ok: true } : { ok: false, message: await messageOf(res, GENERIC_ERROR) }
-}
+export const postResetPassword = (token: string, newPassword: string): Promise<Result> =>
+  guarded(async () => {
+    const res = await post('/api/auth/reset-password', { token, newPassword })
+    return res.ok ? { ok: true } : { ok: false, message: errorFor(res.status) }
+  })

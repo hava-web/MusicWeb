@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { postVerifyEmail } from '../auth/api'
+import { ERROR_GENERIC, postVerifyEmail } from '../auth/api'
 import { Link } from '../app/router'
 
 type State = { kind: 'working' } | { kind: 'ok' } | { kind: 'error'; message: string }
@@ -16,7 +16,7 @@ export function VerifyEmailPage() {
     let cancelled = false
     postVerifyEmail(token)
       .then((r) => { if (!cancelled) setState(r.ok ? { kind: 'ok' } : { kind: 'error', message: r.message }) })
-      .catch(() => { if (!cancelled) setState({ kind: 'error', message: 'Đã có lỗi xảy ra. Thử lại sau.' }) })
+      .catch(() => { if (!cancelled) setState({ kind: 'error', message: ERROR_GENERIC }) })
     return () => { cancelled = true }
   }, [])
 
