@@ -149,7 +149,9 @@ public static class UploadEndpoints
             db.TrackArtists.AddRange(artistIds.Select(id => new TrackArtist { TrackId = trackId, ArtistId = id }));
             db.TrackGenres.AddRange(genreIds.Select(id => new TrackGenre { TrackId = trackId, GenreId = id }));
             if (coverKey is not null) album.CoverKey = coverKey;
-            await db.SaveChangesAsync(ct);
+            // Not cancellable: a client disconnect mid-commit must not leave a committed track whose files
+            // the finally block then deletes. A genuine failure still throws and the files are removed.
+            await db.SaveChangesAsync(CancellationToken.None);
             saved.Clear(); // committed: keep the files
 
             var dto = new TrackDto(track.Id, track.Title, primaryArtist.Id, primaryArtist.Name, album.Id, album.Title,

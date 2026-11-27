@@ -19,8 +19,12 @@ public sealed class FakeGoogleTokenValidator : IGoogleTokenValidator
 {
     public ConcurrentDictionary<string, GoogleIdentity> Tokens { get; } = new();
 
+    /// <summary>Tokens whose validation throws this exception (e.g. Google's keys unreachable).</summary>
+    public ConcurrentDictionary<string, Exception> Failures { get; } = new();
+
     public Task<GoogleIdentity> ValidateAsync(string idToken) =>
-        Tokens.TryGetValue(idToken, out var id)
+        Failures.TryGetValue(idToken, out var failure) ? Task.FromException<GoogleIdentity>(failure)
+        : Tokens.TryGetValue(idToken, out var id)
             ? Task.FromResult(id)
             : throw new InvalidGoogleTokenException("unknown test token");
 }
@@ -340,6 +344,25 @@ public class GoogleAuthTests(GoogleApiFactory factory) : IClassFixture<GoogleApi
         {
             factory.Clock.Advance(TimeSpan.FromMinutes(-11));
         }
+    }
+
+    [Fact]
+    public async Task Callback_GoogleKeysUnreachable_RedirectsToGoogleFailed()
+    {
+        var c = factory.NewClient();
+        var s = await Start(c);
+        var code = Unique("code");
+        factory.Validator.Failures["id-token-" + code] = new HttpRequestException("keys endpoint unreachable");
+        var res = await Callback(c, code, s.State);
+        Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
+        Assert.Equal("/login?error=google_failed", res.Headers.Location!.OriginalString);
+        Assert.False(SetsSession(res));
+
+        s = await Start(c);
+        code = Unique("code");
+        factory.Validator.Failures["id-token-" + code] = new TaskCanceledException("timed out");
+        res = await Callback(c, code, s.State);
+        Assert.Equal("/login?error=google_failed", res.Headers.Location!.OriginalString);
     }
 
     [Fact]

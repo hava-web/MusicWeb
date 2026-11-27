@@ -63,6 +63,11 @@ public sealed class GoogleJwtTokenValidator(IOptions<GoogleOptions> options) : I
         {
             throw new InvalidGoogleTokenException("Google ID token failed validation", e);
         }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            // Google's signing keys could not be fetched (network failure or timeout).
+            throw new InvalidGoogleTokenException("Could not fetch Google's signing keys", e);
+        }
         return new GoogleIdentity(payload.Subject ?? "", payload.Email ?? "", payload.EmailVerified, payload.Name);
     }
 }

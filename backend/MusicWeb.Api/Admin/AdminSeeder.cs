@@ -7,8 +7,10 @@ namespace MusicWeb.Api.Admin;
 
 /// <summary>
 /// Creates or promotes the single configured admin from <c>ADMIN_EMAIL</c> / <c>ADMIN_PASSWORD</c>.
-/// Idempotent: an existing account is only ever raised to verified admin, never demoted, and an
-/// existing password hash is never replaced. The password is stored only as a <see cref="PasswordHashing"/> hash.
+/// Idempotent: an existing account is only ever raised to verified admin, never demoted. An existing
+/// verified account keeps its password hash; an unverified account's hash IS replaced with the hash of
+/// <c>ADMIN_PASSWORD</c> (and its pending verification links are revoked). The password is stored only
+/// as a <see cref="PasswordHashing"/> hash.
 /// Missing configuration: Development logs a warning and does nothing; any other environment throws
 /// so a deployment cannot silently run without an admin.
 /// </summary>

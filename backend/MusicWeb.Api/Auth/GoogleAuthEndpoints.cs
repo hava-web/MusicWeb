@@ -128,8 +128,9 @@ public static class GoogleAuthEndpoints
             {
                 identity = await validator.ValidateAsync(idToken);
             }
-            catch (InvalidGoogleTokenException e)
+            catch (Exception e) when (e is InvalidGoogleTokenException or HttpRequestException or TaskCanceledException)
             {
+                // Includes Google being unreachable while validating (no 500 for a network failure).
                 logger.LogWarning(e, "Rejected Google ID token");
                 return Results.Redirect(FailedRedirect);
             }

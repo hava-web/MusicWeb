@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using MusicWeb.Api.Admin;
 using MusicWeb.Api.Auth;
 using MusicWeb.Api.Catalog;
 using MusicWeb.Api.Data;
 using MusicWeb.Api.Email;
+using MusicWeb.Api.Hosting;
 using MusicWeb.Api.Library;
 using MusicWeb.Api.Media;
 
@@ -15,7 +17,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>((sp, o) =>
     o.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default") ?? DefaultConnectionString));
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<IEmailSender, ConsoleEmailSender>();
+builder.Services.AddEmailSender(builder.Environment.IsDevelopment());
+builder.Services.AddMusicWebForwardedHeaders();
 builder.Services.AddPasswordAuth(builder.Configuration);
 builder.Services.AddGoogleAuth(builder.Configuration);
 builder.Services.AddCatalog();
@@ -23,6 +26,10 @@ builder.Services.AddMedia(builder.Configuration);
 builder.Services.AddLibrary();
 
 var app = builder.Build();
+
+// Fail fast on configuration that is only acceptable in Development (checked before touching the database).
+EmailSenderSetup.EnsureConfigured(app.Services);
+AuthOptions.EnsurePublicBaseUrl(app.Services.GetRequiredService<IOptions<AuthOptions>>().Value, app.Environment.IsDevelopment());
 
 // Build the dummy bcrypt hash at startup rather than on the first login.
 app.Services.GetRequiredService<PasswordHashing>();
@@ -42,6 +49,8 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 if (args.Contains("seed-admin")) return;
 
+// Before anything that reads the scheme or client IP (anti-forgery cookie, rate limits); trusts only Proxy:* hosts.
+app.UseForwardedHeaders();
 // Explicit so the middleware below can read the routed endpoint's metadata.
 app.UseRouting();
 app.UseRateLimiter();

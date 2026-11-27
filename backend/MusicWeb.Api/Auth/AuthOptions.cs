@@ -7,6 +7,23 @@ public sealed class AuthOptions
     public string PublicBaseUrl { get; set; } = "http://localhost:5173";
 
     public RateLimitOptions RateLimit { get; set; } = new();
+
+    /// <summary>
+    /// The localhost default suits Development only: elsewhere a missing or loopback PublicBaseUrl fails startup,
+    /// since emailed links and the Google redirect URI are built from it.
+    /// </summary>
+    public static void EnsurePublicBaseUrl(AuthOptions options, bool isDevelopment)
+    {
+        if (isDevelopment) return;
+        var value = options.PublicBaseUrl?.Trim();
+        if (string.IsNullOrEmpty(value)
+            || !Uri.TryCreate(value, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
+            || uri.IsLoopback
+            || uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                "Auth:PublicBaseUrl is missing or points to localhost. Set it to the public URL of the web app outside Development.");
+    }
 }
 
 public sealed class RateLimitOptions
