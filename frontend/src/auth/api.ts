@@ -37,7 +37,7 @@ export type ApiOptions = RequestInit & {
 
 async function send(path: string, init: RequestInit, write: boolean): Promise<Response> {
   const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) }
-  if (init.body !== undefined && !headers['Content-Type']) headers['Content-Type'] = 'application/json'
+  if (init.body !== undefined && !(init.body instanceof FormData) && !headers['Content-Type']) headers['Content-Type'] = 'application/json'
   if (write) headers[CSRF_HEADER] = await getCsrfToken()
   return fetch(path, { ...init, headers, credentials: 'include' })
 }

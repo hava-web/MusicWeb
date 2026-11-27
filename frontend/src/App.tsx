@@ -15,6 +15,8 @@ import { AlbumPage } from './pages/AlbumPage'
 import { LibraryPage } from './pages/LibraryPage'
 import { LikedSongsPage } from './pages/LikedSongsPage'
 import { PlaylistPage } from './pages/PlaylistPage'
+import { AdminRoute } from './pages/admin/AdminRoute'
+import { AdminUploadPage } from './pages/admin/AdminUploadPage'
 import { usePlayer } from './player/PlayerContext'
 import { PlayerProvider } from './player/PlayerProvider'
 import { PlayerBar } from './player/PlayerBar'
@@ -37,6 +39,7 @@ function Routes() {
     case '/verify-email': return <VerifyEmailPage />
     case '/forgot-password': return <ForgotPasswordPage />
     case '/reset-password': return <ResetPasswordPage />
+    case '/admin/upload': return <AdminRoute><AdminUploadPage /></AdminRoute>
     case '/search': return <SearchPage />
     default: return <HomePage />
   }

@@ -44,3 +44,18 @@ describe('apiFetch', () => {
     expect(handler).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('apiFetch FormData', () => {
+  it('Write_FormDataIsSentWithoutJsonContentTypeButWithCsrf', async () => {
+    resetCsrfToken(); vi.unstubAllGlobals()
+    const { calls } = mockFetch({
+      'GET /api/auth/csrf': () => json(200, { token: 'f' }),
+      'POST /api/up': () => json(201, {}),
+    })
+    const fd = new FormData(); fd.append('a', 'b')
+    await apiFetch('/api/up', { method: 'POST', body: fd })
+    const h = calls.find((c) => c.key === 'POST /api/up')!.init!.headers as Record<string, string>
+    expect(h['Content-Type']).toBeUndefined()
+    expect(h['X-XSRF-TOKEN']).toBe('f')
+  })
+})
