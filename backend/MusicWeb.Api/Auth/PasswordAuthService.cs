@@ -55,12 +55,12 @@ public sealed class PasswordAuthService(
         var existing = await FindPasswordUser(normalized);
         if (existing is not null)
         {
-            // Same cost as the new-account path, so timing does not reveal that the email is taken.
-            hasher.SpendHashTime(password!);
-            await NotifyExistingAsync(existing);
+            await RegisterExistingAsync(existing, password!);
             return RegisterOutcome.Accepted;
         }
 
+        // The account has no usable password until a verification link is clicked: the requested
+        // hash waits on the token row and is applied by VerifyEmailAsync.
         var user = new User
         {
             Id = Guid.NewGuid(),
@@ -68,12 +68,12 @@ public sealed class PasswordAuthService(
             ProviderSubject = normalized,
             DisplayName = displayName,
             AuthProvider = AuthProvider.Password,
-            PasswordHash = hasher.Hash(password!),
+            PasswordHash = null,
             Role = UserRole.Listener,
             CreatedAt = Now,
         };
         db.Users.Add(user);
-        var raw = AddToken(user.Id, AuthTokenPurpose.EmailVerification, VerificationLifetime);
+        var raw = AddToken(user.Id, AuthTokenPurpose.EmailVerification, VerificationLifetime, hasher.Hash(password!));
         try
         {
             await db.SaveChangesAsync();
@@ -86,42 +86,74 @@ public sealed class PasswordAuthService(
             return RegisterOutcome.Accepted;
         }
 
-        await email.SendAsync(normalized, "Xác minh email MusicWeb",
-            $"Chào {displayName},\n\nHãy xác minh email của bạn bằng liên kết sau (hiệu lực 24 giờ):\n{BaseUrl}/verify-email?token={raw}\n");
+        await SendVerificationAsync(normalized, raw);
         return RegisterOutcome.Accepted;
     }
 
     /// <summary>
-    /// Someone registered with an email that already has a password account. Unverified owners get a
-    /// fresh verification link (the original password is kept); verified owners get a notice.
-    /// The existing account is never modified with the new request's password or name.
+    /// Someone registered with an email that already has a password account. Nothing on the account
+    /// changes. Unverified: this attempt gets its own verification token carrying its own pending
+    /// password hash, so whoever clicks a link activates the password submitted with that link's
+    /// registration (a pre-registering attacker cannot get the victim's click to activate the
+    /// attacker's password). Verified: the owner gets a notice with no token in it.
+    /// Both paths spend one bcrypt hash, matching the new-account path's timing.
     /// </summary>
-    private async Task NotifyExistingAsync(User existing)
+    private async Task RegisterExistingAsync(User existing, string password)
     {
         if (existing.EmailVerifiedAt is null)
         {
-            await InvalidateTokensAsync(existing.Id, AuthTokenPurpose.EmailVerification);
-            var raw = AddToken(existing.Id, AuthTokenPurpose.EmailVerification, VerificationLifetime);
+            var raw = AddToken(existing.Id, AuthTokenPurpose.EmailVerification, VerificationLifetime, hasher.Hash(password));
             await db.SaveChangesAsync();
-            await email.SendAsync(existing.Email, "Xác minh email MusicWeb",
-                $"Hãy xác minh email của bạn bằng liên kết sau (hiệu lực 24 giờ):\n{BaseUrl}/verify-email?token={raw}\n");
+            await SendVerificationAsync(existing.Email, raw);
         }
         else
         {
+            hasher.SpendHashTime(password);
             await email.SendAsync(existing.Email, "Yêu cầu đăng ký MusicWeb",
                 $"Có người vừa thử đăng ký MusicWeb bằng email này. Bạn đã có tài khoản, hãy đăng nhập. " +
                 $"Nếu quên mật khẩu, hãy đặt lại tại {BaseUrl}/forgot-password\n");
         }
     }
 
+    private Task SendVerificationAsync(string to, string rawToken) =>
+        email.SendAsync(to, "Xác minh email MusicWeb",
+            $"Hãy xác minh email của bạn bằng liên kết sau (hiệu lực 24 giờ):\n{BaseUrl}/verify-email?token={rawToken}\n" +
+            "Nếu bạn không đăng ký MusicWeb, hãy bỏ qua email này.\n");
+
+    /// <summary>
+    /// Uses a verification token: sets the password submitted with that token's registration and
+    /// marks the email verified. Only works while the account is still unverified; afterwards every
+    /// other outstanding verification token for the account is invalidated.
+    /// </summary>
     public async Task<bool> VerifyEmailAsync(string? token)
     {
-        var userId = await ConsumeTokenAsync(token, AuthTokenPurpose.EmailVerification);
-        if (userId is null) return false;
+        if (!SecureTokens.LooksValid(token)) return false;
+        var hash = SecureTokens.Hash(token!);
         var now = Now;
-        await db.Users.Where(u => u.Id == userId && u.EmailVerifiedAt == null)
-            .ExecuteUpdateAsync(u => u.SetProperty(x => x.EmailVerifiedAt, now));
-        return true;
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var row = await db.AuthTokens.AsNoTracking()
+            .Where(t => t.TokenHash == hash && t.Purpose == AuthTokenPurpose.EmailVerification)
+            .Select(t => new { t.Id, t.UserId, t.PendingPasswordHash })
+            .SingleOrDefaultAsync();
+        if (row?.PendingPasswordHash is null) return false;
+
+        var claimed = await db.AuthTokens
+            .Where(t => t.Id == row.Id && t.UsedAt == null && t.ExpiresAt > now)
+            .ExecuteUpdateAsync(u => u.SetProperty(t => t.UsedAt, now));
+        if (claimed != 1) return false;
+
+        // The EmailVerifiedAt == null condition is re-checked under the row lock, so of two links
+        // clicked at once only one activates; the other changes nothing.
+        var activated = await db.Users
+            .Where(u => u.Id == row.UserId && u.AuthProvider == AuthProvider.Password && u.EmailVerifiedAt == null)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(x => x.PasswordHash, row.PendingPasswordHash)
+                .SetProperty(x => x.EmailVerifiedAt, now));
+        if (activated == 1)
+            await InvalidateTokensAsync(row.UserId, AuthTokenPurpose.EmailVerification);
+        await tx.CommitAsync();
+        return activated == 1;
     }
 
     /// <summary>
@@ -167,11 +199,12 @@ public sealed class PasswordAuthService(
             .ExecuteUpdateAsync(u => u
                 .SetProperty(x => x.PasswordHash, hash)
                 .SetProperty(x => x.EmailVerifiedAt, x => x.EmailVerifiedAt ?? now));
+        await InvalidateTokensAsync(userId.Value, AuthTokenPurpose.EmailVerification);
         await sessions.RevokeAllForUserAsync(userId.Value);
         return ResetOutcome.Done;
     }
 
-    private string AddToken(Guid userId, AuthTokenPurpose purpose, TimeSpan lifetime)
+    private string AddToken(Guid userId, AuthTokenPurpose purpose, TimeSpan lifetime, string? pendingPasswordHash = null)
     {
         var raw = SecureTokens.NewToken();
         var now = Now;
@@ -183,6 +216,7 @@ public sealed class PasswordAuthService(
             TokenHash = SecureTokens.Hash(raw),
             CreatedAt = now,
             ExpiresAt = now + lifetime,
+            PendingPasswordHash = pendingPasswordHash,
         });
         return raw;
     }

@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261127041256_AuthTokensAndSessionHash";
+    public override string LastMigrationId => "20261127041819_VerificationPendingPasswordHash";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -113,6 +113,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
+
+                b.Property<string>("PendingPasswordHash")
+                    .HasColumnType("text")
+                    .HasColumnName("pending_password_hash");
 
                 b.Property<string>("Purpose")
                     .IsRequired()

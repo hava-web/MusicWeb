@@ -132,7 +132,76 @@ public class PasswordAuthTests(AuthApiFactory factory) : IClassFixture<AuthApiFa
         var user = Assert.Single(users);
         Assert.Equal(email.ToLowerInvariant(), user.Email);
         Assert.Equal("Tester", user.DisplayName);
-        Assert.StartsWith("$2", user.PasswordHash); // bcrypt
+        // No usable password until a link is clicked; each attempt's bcrypt hash waits on its own token.
+        Assert.Null(user.PasswordHash);
+        var pending = await db.AuthTokens.Where(t => t.UserId == user.Id).Select(t => t.PendingPasswordHash).ToListAsync();
+        Assert.Equal(2, pending.Count);
+        Assert.All(pending, h => Assert.StartsWith("$2", h));
+    }
+
+    [Fact]
+    public async Task Register_PreRegisteredByAttacker_VictimLinkActivatesVictimPassword()
+    {
+        var c = factory.NewClient();
+        var email = UniqueEmail("victim");
+        const string attackerPassword = "attacker password 1";
+        const string victimPassword = "victim password 2";
+
+        Assert.Equal(HttpStatusCode.Accepted, (await Register(c, email, attackerPassword, "Attacker")).StatusCode);
+        var attackerLink = LastTokenFor(email, "/verify-email");
+        Assert.Equal(HttpStatusCode.Accepted, (await Register(c, email, victimPassword, "Victim")).StatusCode);
+        var victimLink = LastTokenFor(email, "/verify-email");
+        Assert.NotEqual(attackerLink, victimLink);
+
+        var verify = await c.PostAsJsonAsync("/api/auth/verify-email", new { token = victimLink });
+        Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Login(c, email, attackerPassword)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Login(c, email, victimPassword)).StatusCode);
+
+        // The attacker's link (sitting in the victim's inbox) can no longer change the password.
+        var late = await c.PostAsJsonAsync("/api/auth/verify-email", new { token = attackerLink });
+        Assert.Equal(HttpStatusCode.BadRequest, late.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Login(c, email, attackerPassword)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Register_SecondAttempt_DoesNotChangeExistingAccount()
+    {
+        var c = factory.NewClient();
+        var email = UniqueEmail();
+        await Register(c, email, Password);
+        await using var db = factory.CreateDbContext();
+        var before = await db.Users.AsNoTracking().SingleAsync(u => u.Email == email);
+
+        await Register(c, email, "attacker password 1", "Attacker");
+
+        var after = await db.Users.AsNoTracking().SingleAsync(u => u.Email == email);
+        Assert.Equal(before.PasswordHash, after.PasswordHash);
+        Assert.Equal(before.DisplayName, after.DisplayName);
+        Assert.Equal(before.EmailVerifiedAt, after.EmailVerifiedAt);
+
+        // Verified account: still 202, hash unchanged, and the notice carries no usable link.
+        await RegisterAndVerifyExisting(c, email);
+        var verified = await db.Users.AsNoTracking().SingleAsync(u => u.Email == email);
+        var sentBefore = factory.Emails.Sent.Count;
+        var again = await Register(c, email, "attacker password 2", "Attacker");
+        Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
+        var final = await db.Users.AsNoTracking().SingleAsync(u => u.Email == email);
+        Assert.Equal(verified.PasswordHash, final.PasswordHash);
+        Assert.Equal(sentBefore + 1, factory.Emails.Sent.Count);
+        Assert.DoesNotContain("token=", factory.Emails.Sent.Last().Body);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Login(c, email, "attacker password 2")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Login(c, email, Password)).StatusCode);
+    }
+
+    private async Task RegisterAndVerifyExisting(HttpClient c, string email)
+    {
+        // Use the first (owner's) link, i.e. the one carrying Password.
+        var first = factory.Emails.Sent.First(m => m.To == email && m.Body.Contains("/verify-email"));
+        var token = Regex.Match(first.Body, @"/verify-email\?token=([A-Za-z0-9_-]+)").Groups[1].Value;
+        var verify = await c.PostAsJsonAsync("/api/auth/verify-email", new { token });
+        Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
     }
 
     [Fact]

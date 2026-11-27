@@ -16,4 +16,10 @@ public class AuthToken
     public DateTime CreatedAt { get; set; }
     public DateTime ExpiresAt { get; set; }
     public DateTime? UsedAt { get; set; }
+
+    /// <summary>
+    /// EmailVerification only: bcrypt hash of the password submitted with the registration that
+    /// produced this token. Applied to the user when this token is used.
+    /// </summary>
+    public string? PendingPasswordHash { get; set; }
 }
