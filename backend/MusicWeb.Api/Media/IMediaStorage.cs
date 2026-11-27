@@ -14,6 +14,12 @@ public interface IMediaStorage
     Task DeleteAsync(string key, CancellationToken ct = default);
 
     Task<bool> ExistsAsync(string key, CancellationToken ct = default);
+
+    /// <summary>
+    /// Opens the object for reading (seekable), or returns <c>null</c> when it does not exist. The caller
+    /// owns the returned stream.
+    /// </summary>
+    Task<Stream?> OpenReadAsync(string key, CancellationToken ct = default);
 }
 
 public sealed class MediaOptions

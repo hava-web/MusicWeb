@@ -31,7 +31,7 @@ public sealed class CountingFfmpegRunner : IFfmpegRunner
 }
 
 /// <summary>Admin-seeded host whose media root is a fresh temp directory and whose FFmpeg runner is counted.</summary>
-public sealed class UploadApiFactory : AdminApiFactory, IAsyncLifetime
+public class UploadApiFactory : AdminApiFactory, IAsyncLifetime
 {
     public string MediaRoot { get; } = Directory.CreateTempSubdirectory("musicweb-media-test-").FullName;
     public CountingFfmpegRunner Ffmpeg { get; } = new();

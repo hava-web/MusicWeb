@@ -50,6 +50,7 @@ app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 app.MapPasswordAuth();
 app.MapGoogleAuth();
 app.MapCatalog();
+app.MapStreaming();
 var admin = app.MapGroup("/api/admin").RequireAdmin();
 admin.MapGet("/ping", () => Results.Ok(new { status = "ok" }));
 admin.MapAdminUploads();
