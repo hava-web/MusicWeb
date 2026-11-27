@@ -12,6 +12,11 @@ import { HomePage } from './pages/HomePage'
 import { SearchPage } from './pages/SearchPage'
 import { ArtistPage } from './pages/ArtistPage'
 import { AlbumPage } from './pages/AlbumPage'
+import { usePlayer } from './player/PlayerContext'
+import { PlayerProvider } from './player/PlayerProvider'
+import { PlayerBar } from './player/PlayerBar'
+import { NowPlayingPanel } from './player/NowPlayingPanel'
+import { PreviewLimitModal } from './player/PreviewLimitModal'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } })
 
@@ -30,14 +35,24 @@ function Routes() {
   }
 }
 
+function Shell() {
+  const { queueOpen } = usePlayer()
+  return (
+    <AppShell player={<PlayerBar />} rightPanel={queueOpen ? <NowPlayingPanel /> : undefined}>
+      <Routes />
+    </AppShell>
+  )
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <AppShell>
-          <Routes />
-        </AppShell>
-        <LoginModal />
+        <PlayerProvider>
+          <Shell />
+          <LoginModal />
+          <PreviewLimitModal />
+        </PlayerProvider>
       </AuthProvider>
     </QueryClientProvider>
   )
