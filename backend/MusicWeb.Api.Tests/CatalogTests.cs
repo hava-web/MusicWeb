@@ -20,12 +20,12 @@ public class CatalogTests(AuthApiFactory factory) : IClassFixture<AuthApiFactory
     }
 
     private static Track NewTrack(AppDbContext db, Artist artist, Album album, string title,
-        long plays = 0, bool hidden = false, bool deleted = false, DateTime? createdAt = null)
+        long plays = 0, bool hidden = false, bool deleted = false, DateTime? createdAt = null, int? trackNumber = null)
     {
         var t = new Track
         {
             Id = Guid.NewGuid(), Title = title, AlbumId = album.Id, ArtistId = artist.Id, DurationMs = 185_000,
-            FullFileKey = "f", PreviewFileKey = "p", PlaysCount = plays, IsHidden = hidden,
+            FullFileKey = "f", PreviewFileKey = "p", PlaysCount = plays, TrackNumber = trackNumber, IsHidden = hidden,
             DeletedAt = deleted ? DateTime.UtcNow : null, CreatedAt = createdAt ?? DateTime.UtcNow,
         };
         db.Tracks.Add(t);
@@ -142,7 +142,7 @@ public class CatalogTests(AuthApiFactory factory) : IClassFixture<AuthApiFactory
     }
 
     [Fact]
-    public async Task AlbumPage_TracksInTrackNumberOrder()
+    public async Task AlbumPage_TracksWithoutNumber_FallBackToCreationOrder()
     {
         var tag = Tag();
         Guid id;
@@ -198,5 +198,25 @@ public class CatalogTests(AuthApiFactory factory) : IClassFixture<AuthApiFactory
         Assert.Equal($"Shelf {tag}", shelf2.GetProperty("title").GetString());
         var got = Titles(shelf2.GetProperty("items"));
         Assert.Equal([$"Ok {tag}", $"Album {tag}", $"Artist {tag}"], got);
+    }
+
+    [Fact]
+    public async Task AlbumPage_TracksInTrackNumberOrder()
+    {
+        var tag = Tag();
+        Guid id;
+        var t0 = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        await using (var db = factory.CreateDbContext())
+        {
+            var (ar, al) = NewArtistAlbum(db, tag);
+            id = al.Id;
+            NewTrack(db, ar, al, "NoNumber", createdAt: t0);
+            NewTrack(db, ar, al, "Two", createdAt: t0.AddMinutes(1), trackNumber: 2);
+            NewTrack(db, ar, al, "One", createdAt: t0.AddMinutes(2), trackNumber: 1);
+            NewTrack(db, ar, al, "Three", createdAt: t0.AddMinutes(3), trackNumber: 3);
+            await db.SaveChangesAsync();
+        }
+        var json = await GetJson($"/api/albums/{id}");
+        Assert.Equal(["One", "Two", "Three", "NoNumber"], Titles(json.GetProperty("tracks")));
     }
 }

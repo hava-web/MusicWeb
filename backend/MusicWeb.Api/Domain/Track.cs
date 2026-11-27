@@ -8,6 +8,7 @@ public class Track
     public Album? Album { get; set; }
     public Guid ArtistId { get; set; }
     public Artist? Artist { get; set; }
+    public int? TrackNumber { get; set; }
     public int DurationMs { get; set; }
     public string FullFileKey { get; set; } = "";
     public string PreviewFileKey { get; set; } = "";

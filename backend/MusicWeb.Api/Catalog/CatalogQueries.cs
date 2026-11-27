@@ -67,9 +67,9 @@ public sealed class CatalogQueries(AppDbContext db)
     {
         var album = await VisibleAlbums.Where(a => a.Id == id).Select(ToAlbumDto).FirstOrDefaultAsync(ct);
         if (album is null) return null;
-        // The schema has no track-number column; creation order is the album order.
+        // Tracks without a number go last.
         var tracks = await VisibleTracks.Where(t => t.AlbumId == id)
-            .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id).Select(ToTrackDto).ToListAsync(ct);
+            .OrderBy(t => t.TrackNumber ?? int.MaxValue).ThenBy(t => t.CreatedAt).ThenBy(t => t.Id).Select(ToTrackDto).ToListAsync(ct);
         return new AlbumPageDto(album.Id, album.Title, album.ArtistId, album.ArtistName, album.ReleaseYear, album.CoverKey, tracks);
     }
 
