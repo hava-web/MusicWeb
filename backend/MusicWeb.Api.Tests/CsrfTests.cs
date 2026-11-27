@@ -168,10 +168,11 @@ public class CsrfTests(CsrfApiFactory factory) : IClassFixture<CsrfApiFactory>
         factory.Clock.Advance(SessionService.Lifetime + TimeSpan.FromMinutes(1));
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/auth/me")).StatusCode);
+        // Reads see a guest; writes carrying the dead cookie get 401 even with a fresh token.
+        var read = await c.GetAsync("/api/me/probe");
+        Assert.False((await read.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("authenticated").GetBoolean());
         var token = await CsrfToken(c);
-        var probe = await c.SendAsync(Req("POST", "/api/me/probe", token));
-        Assert.Equal(HttpStatusCode.OK, probe.StatusCode);
-        Assert.False((await probe.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("authenticated").GetBoolean());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.SendAsync(Req("POST", "/api/me/probe", token))).StatusCode);
         // An expired session is never revived by activity.
         Assert.Equal(expiry, await StoredExpiry(id));
     }
@@ -196,6 +197,42 @@ public class CsrfTests(CsrfApiFactory factory) : IClassFixture<CsrfApiFactory>
         // 13 more days: past the original expiry, inside the renewed one.
         factory.Clock.Advance(TimeSpan.FromDays(13));
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task StateChangingRequest_WithDeadSessionCookie_Returns401()
+    {
+        // Expired: the token was fetched while the session was live.
+        var expired = await LoggedInClient();
+        var expiredToken = await CsrfToken(expired);
+        factory.Clock.Advance(SessionService.Lifetime + TimeSpan.FromMinutes(1));
+        var res = await expired.SendAsync(Req("POST", "/api/me/probe", expiredToken));
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
+        Assert.Equal("", await res.Content.ReadAsStringAsync());
+
+        // Revoked elsewhere (e.g. logout in another tab); the browser still holds the cookie.
+        var revoked = await LoggedInClient();
+        var id = await MeId(revoked);
+        var revokedToken = await CsrfToken(revoked);
+        await using (var db = factory.CreateDbContext())
+            await db.Sessions.Where(s => s.UserId == id)
+                .ExecuteUpdateAsync(u => u.SetProperty(s => s.RevokedAt, DateTime.UtcNow));
+        foreach (var method in new[] { "POST", "PUT", "PATCH", "DELETE" })
+            Assert.Equal(HttpStatusCode.Unauthorized, (await revoked.SendAsync(Req(method, "/api/me/probe", revokedToken))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await revoked.SendAsync(Req("POST", "/api/me/probe"))).StatusCode);
+
+        // Exempt endpoints keep their behaviour: login with the dead cookie reaches the endpoint
+        // (its own generic failure body, not the middleware's empty 401) and can sign in again.
+        var wrong = await revoked.PostAsJsonAsync("/api/auth/login", new { email = UniqueEmail(), password = Password });
+        Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+        Assert.Contains(AuthEndpoints.LoginFailedMessage, await wrong.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task StateChangingRequest_WithoutCookieOrToken_StillReturns400()
+    {
+        var guest = factory.NewClient();
+        Assert.Equal(HttpStatusCode.BadRequest, (await guest.SendAsync(Req("POST", "/api/me/probe"))).StatusCode);
     }
 
     [Fact]

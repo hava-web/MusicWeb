@@ -44,9 +44,22 @@ public static class AntiForgeryConfig
     public static IApplicationBuilder UseAntiForgeryCheck(this IApplicationBuilder app) =>
         app.Use(async (http, next) =>
         {
-            if (!IsSafeMethod(http.Request.Method)
-                && http.GetEndpoint()?.Metadata.GetMetadata<SkipAntiForgeryCheckAttribute>() is null
-                && !await IsValidAsync(http))
+            if (IsSafeMethod(http.Request.Method)
+                || http.GetEndpoint()?.Metadata.GetMetadata<SkipAntiForgeryCheckAttribute>() is not null)
+            {
+                await next(http);
+                return;
+            }
+            // A session cookie that no longer resolves (expired, revoked, garbage) means the user was
+            // signed out: answer 401 like every other unauthenticated call, not a token error, so the
+            // client shows the login prompt (spec 10). Requests without the cookie are unaffected.
+            if (SessionService.ReadCookie(http.Request) is not null
+                && !http.RequestServices.GetRequiredService<CurrentUser>().IsAuthenticated)
+            {
+                http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+            if (!await IsValidAsync(http))
             {
                 http.Response.StatusCode = StatusCodes.Status400BadRequest;
                 await http.Response.WriteAsJsonAsync(new MessageResponse(RejectedMessage));
