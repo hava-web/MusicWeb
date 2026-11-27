@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="MusicWeb.Api.Tests/MusicWeb.Api.Tests.csproj" />
+  <Project Path="MusicWeb.Api/MusicWeb.Api.csproj" />
+</Solution>
