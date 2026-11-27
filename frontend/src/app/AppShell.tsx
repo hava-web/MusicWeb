@@ -34,6 +34,8 @@ export function AppShell({ children, rightPanel, player }: Props) {
         <nav className="shell__nav" aria-label="Điều hướng chính" onClick={() => setNavOpen(false)}>
           <Link href="/">Trang chủ</Link>
           <Link href="/search">Tìm kiếm</Link>
+          {status === 'signedIn' && <Link href="/library">Thư viện</Link>}
+          {status === 'signedIn' && <Link href="/liked">Bài hát đã thích</Link>}
         </nav>
         <div className="shell__actions">
           {status === 'signedIn' && user ? (

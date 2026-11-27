@@ -12,6 +12,9 @@ import { HomePage } from './pages/HomePage'
 import { SearchPage } from './pages/SearchPage'
 import { ArtistPage } from './pages/ArtistPage'
 import { AlbumPage } from './pages/AlbumPage'
+import { LibraryPage } from './pages/LibraryPage'
+import { LikedSongsPage } from './pages/LikedSongsPage'
+import { PlaylistPage } from './pages/PlaylistPage'
 import { usePlayer } from './player/PlayerContext'
 import { PlayerProvider } from './player/PlayerProvider'
 import { PlayerBar } from './player/PlayerBar'
@@ -24,7 +27,11 @@ function Routes() {
   const path = usePathname()
   const detail = /^\/(artists|albums)\/([^/]+)$/.exec(path)
   if (detail) return detail[1] === 'artists' ? <ArtistPage id={detail[2]} /> : <AlbumPage id={detail[2]} />
+  const playlist = /^\/playlists\/([^/]+)$/.exec(path)
+  if (playlist) return <PlaylistPage id={playlist[1]} />
   switch (path) {
+    case '/library': return <LibraryPage />
+    case '/liked': return <LikedSongsPage />
     case '/login': return <LoginPage />
     case '/register': return <RegisterPage />
     case '/verify-email': return <VerifyEmailPage />

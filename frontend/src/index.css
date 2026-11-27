@@ -156,3 +156,12 @@ a { color: var(--primary); }
   .player__center { grid-column: 1 / -1; grid-row: 2; }
   .player__volume { display: none; }
 }
+
+/* Library and playlists */
+.track--actions { grid-template-columns: 32px minmax(0, 1fr) auto auto; }
+.track--dragging { background: var(--surface-container-highest); box-shadow: var(--shadow-float); position: relative; z-index: 1; }
+.tabs { display: flex; gap: var(--gutter-sm); flex-wrap: wrap; margin: var(--gutter-md) 0; }
+.menu { position: relative; display: inline-block; }
+.menu__list { position: absolute; right: 0; z-index: 10; min-width: 220px; display: flex; flex-direction: column; gap: var(--gutter-xs); padding: var(--gutter-sm); background: var(--surface-container-high); border-radius: var(--radius-md); box-shadow: var(--shadow-float); }
+.menu__item { background: none; border: 0; border-radius: var(--radius); padding: var(--gutter-sm); color: var(--on-surface); font: inherit; text-align: left; cursor: pointer; }
+.menu__item:hover { background: var(--surface-container-highest); }
