@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MusicWeb.Api.Admin;
 using MusicWeb.Api.Auth;
+using MusicWeb.Api.Catalog;
 using MusicWeb.Api.Data;
 using MusicWeb.Api.Email;
 
@@ -15,6 +16,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IEmailSender, ConsoleEmailSender>();
 builder.Services.AddPasswordAuth(builder.Configuration);
 builder.Services.AddGoogleAuth(builder.Configuration);
+builder.Services.AddCatalog();
 
 var app = builder.Build();
 
@@ -45,6 +47,7 @@ app.UseAntiForgeryCheck();
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 app.MapPasswordAuth();
 app.MapGoogleAuth();
+app.MapCatalog();
 app.MapGroup("/api/admin").RequireAdmin()
     .MapGet("/ping", () => Results.Ok(new { status = "ok" }));
 
