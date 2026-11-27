@@ -1,0 +1,100 @@
+/* Design tokens from cadence_design_system.md. Components must use these variables only. */
+:root {
+  color-scheme: dark;
+  --brand-emerald: #1db954;
+
+  --primary: #53e076;
+  --on-primary: #003914;
+  --primary-container: #1db954;
+  --on-primary-container: #004118;
+  --secondary: #99d59d;
+  --on-secondary: #003914;
+  --secondary-container: #1c5329;
+  --on-secondary-container: #8cc690;
+  --tertiary: #ffb3b3;
+  --on-tertiary: #680114;
+  --tertiary-container: #ff767b;
+  --on-tertiary-container: #730a1b;
+  --error: #ffb4ab;
+  --on-error: #690005;
+  --error-container: #93000a;
+  --on-error-container: #ffdad6;
+  --background: #0e150e;
+  --on-background: #dde5d9;
+  --surface: #0e150e;
+  --surface-dim: #0e150e;
+  --surface-bright: #333b33;
+  --surface-container-lowest: #091009;
+  --surface-container-low: #161d16;
+  --surface-container: #1a211a;
+  --surface-container-high: #242c24;
+  --surface-container-highest: #2f372e;
+  --on-surface: #dde5d9;
+  --surface-variant: #3d4a3d;
+  --on-surface-variant: #bccbb9;
+  --outline: #869585;
+  --outline-variant: #3d4a3d;
+  --inverse-surface: #dde5d9;
+  --inverse-on-surface: #2b322a;
+  --inverse-primary: #006e2d;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.45);
+
+  --font-display: 'Wix Madefor Display', system-ui, sans-serif;
+  --font-body: 'Instrument Sans', system-ui, sans-serif;
+  --font-mono: 'Source Code Pro', ui-monospace, monospace;
+
+  --gutter-xs: 4px;
+  --gutter-sm: 8px;
+  --gutter-md: 16px;
+  --gutter-lg: 24px;
+  --gutter-xl: 32px;
+  --section: 32px;
+  --page-margin: 24px;
+
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  --motion-state: 120ms ease-out;
+  --motion-panel: 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --primary: #006e2d;
+  --on-primary: #ffffff;
+  --on-primary-container: #004118;
+  --secondary: #336a3c;
+  --on-secondary: #ffffff;
+  --secondary-container: #b2eeb5;
+  --on-secondary-container: #376e40;
+  --tertiary: #a8353e;
+  --on-tertiary: #ffffff;
+  --error: #ba1a1a;
+  --on-error: #ffffff;
+  --error-container: #ffdad6;
+  --on-error-container: #93000a;
+  --background: #f4fcef;
+  --on-background: #161d16;
+  --surface: #f4fcef;
+  --surface-dim: #d4dcd0;
+  --surface-bright: #f4fcef;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #eef6e9;
+  --surface-container: #e8f0e4;
+  --surface-container-high: #e2ebde;
+  --surface-container-highest: #dde5d9;
+  --on-surface: #161d16;
+  --surface-variant: #d8e7d4;
+  --on-surface-variant: #3d4a3d;
+  --outline: #6d7b6c;
+  --outline-variant: #bccbb9;
+  --inverse-surface: #2b322a;
+  --inverse-on-surface: #ebf3e7;
+  --inverse-primary: #53e076;
+  --scrim: rgba(0, 0, 0, 0.4);
+}
