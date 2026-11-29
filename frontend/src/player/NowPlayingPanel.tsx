@@ -3,13 +3,9 @@ import { formatDuration } from '../components/format'
 import { usePlayer } from './PlayerContext'
 
 export function NowPlayingPanel() {
-  const { current, queue, clearQueue, removeFromQueue, toggleQueue } = usePlayer()
+  const { current, queue, clearQueue, removeFromQueue } = usePlayer()
   return (
     <section className="now" aria-label="Đang phát">
-      <div className="row">
-        <h2 className="now__heading">Đang phát</h2>
-        <button className="btn btn--ghost btn--sm" onClick={toggleQueue}>Đóng</button>
-      </div>
       {current ? (
         <div className="now__current">
           <Cover title={current.title} />

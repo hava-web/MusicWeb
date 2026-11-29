@@ -4,7 +4,7 @@ import { LOG_FILE } from './env'
 
 /** Signs in through the sidebar's login modal. */
 export async function signIn(page: Page, email: string, password: string) {
-  await page.locator('#shell-side').getByRole('button', { name: 'Đăng nhập' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Đăng nhập' }).click()
   const modal = page.getByRole('dialog', { name: 'Đăng nhập' })
   await modal.getByLabel('Email').fill(email)
   await modal.getByLabel('Mật khẩu').fill(password)
@@ -15,7 +15,7 @@ export async function signIn(page: Page, email: string, password: string) {
 
 export async function signOut(page: Page) {
   await page.getByRole('button', { name: 'Đăng xuất' }).click()
-  await expect(page.locator('#shell-side').getByRole('button', { name: 'Đăng nhập' })).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Đăng nhập' })).toBeVisible()
 }
 
 /** Clicks the track's play button and returns the first stream response it triggers. */

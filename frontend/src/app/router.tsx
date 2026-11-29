@@ -21,6 +21,20 @@ export function usePathname(): string {
   return path
 }
 
+export function useSearch(): string {
+  const [search, setSearch] = useState(window.location.search)
+  useEffect(() => {
+    const update = () => setSearch(window.location.search)
+    window.addEventListener(EVENT, update)
+    window.addEventListener('popstate', update)
+    return () => {
+      window.removeEventListener(EVENT, update)
+      window.removeEventListener('popstate', update)
+    }
+  }, [])
+  return search
+}
+
 export function Link({ href, onClick, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
   const handle = (e: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(e)

@@ -1,0 +1,80 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetCsrfToken } from '../auth/api'
+import { json, mockFetch } from '../test/mockFetch'
+import { renderWithProviders } from '../test/renderWithProviders'
+import { AppShell } from './AppShell'
+
+const me = { id: '1', email: 'a@b.c', displayName: 'Lan Anh', role: 'user' }
+
+function setup(user: typeof me | null) {
+  mockFetch({ 'GET /api/auth/me': () => (user ? json(200, user) : json(401)) })
+  return renderWithProviders(
+    <AppShell rightPanel={<p>nội dung đang phát</p>} player={<div>player</div>}>
+      <h1>Trang</h1>
+    </AppShell>,
+  )
+}
+
+describe('AppShell', () => {
+  beforeEach(() => {
+    resetCsrfToken()
+    vi.unstubAllGlobals()
+    window.history.pushState(null, '', '/')
+  })
+
+  it('AppShell_Guest_RendersLandmarksAndLibrarySidebar', async () => {
+    setup(null)
+    const side = screen.getByRole('complementary', { name: 'Thư viện của bạn' })
+    expect(within(side).getByText('Cadence')).toBeInTheDocument()
+    const nav = within(side).getByRole('navigation', { name: 'Điều hướng chính' })
+    expect(within(nav).getByRole('link', { name: 'Trang chủ' })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Tìm kiếm' })).toBeInTheDocument()
+    expect(within(side).getByRole('heading', { name: 'Thư viện của bạn' })).toBeInTheDocument()
+    expect(within(side).getByRole('button', { name: 'Tạo mới' })).toBeInTheDocument()
+    for (const chip of ['Danh sách phát', 'Nghệ sĩ', 'Album']) expect(within(side).getByRole('button', { name: chip })).toBeInTheDocument()
+    expect(screen.getByRole('main')).toContainElement(screen.getByRole('heading', { name: 'Trang' }))
+    expect(await screen.findByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Đăng ký' })).toBeInTheDocument()
+  })
+
+  it('AppShell_RightPanel_HasTabs', () => {
+    setup(null)
+    const panel = screen.getByRole('complementary', { name: 'Bảng đang phát' })
+    for (const t of ['Đang phát', 'Lời bài hát', 'Bạn bè']) expect(within(panel).getByRole('tab', { name: t })).toBeInTheDocument()
+    expect(within(panel).getByText('nội dung đang phát')).toBeInTheDocument()
+  })
+
+  it('AppShell_SignedIn_ShowsDisplayNameAndLogout', async () => {
+    setup(me)
+    expect(await screen.findByText('Lan Anh')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Đăng nhập' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Studio Panel' })).not.toBeInTheDocument()
+  })
+
+  it('AppShell_TopBarSearch_NavigatesToSearchPageWithQuery', async () => {
+    setup(null)
+    const box = screen.getByRole('searchbox', { name: 'Tìm kiếm' })
+    expect(box).toHaveAttribute('placeholder', 'Bạn muốn nghe gì?')
+    await userEvent.type(box, 'mỹ tâm{Enter}')
+    expect(window.location.pathname).toBe('/search')
+    expect(new URLSearchParams(window.location.search).get('q')).toBe('mỹ tâm')
+  })
+
+  it('AppShell_MenuButton_TogglesSlideInSidebar', async () => {
+    setup(null)
+    const btn = screen.getByRole('button', { name: 'Mở menu thư viện' })
+    const side = screen.getByRole('complementary', { name: 'Thư viện của bạn' })
+    expect(btn).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(btn)
+    expect(btn).toHaveAttribute('aria-expanded', 'true')
+    expect(side).toHaveClass('shell__side--open')
+  })
+
+  it('AppShell_IconButtons_HaveVietnameseLabels', () => {
+    setup(null)
+    for (const n of ['Quay lại', 'Tiến tới', 'Thông báo']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument()
+  })
+})

@@ -9,7 +9,7 @@ import { addRecent, clearRecent, readRecent } from './recentSearches'
 
 export function SearchPage() {
   const player = usePlayer()
-  const [text, setText] = useState('')
+  const [text, setText] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '')
   const [recent, setRecent] = useState<string[]>(readRecent)
   const q = text.trim()
   const { data, isFetching, isError } = useQuery({

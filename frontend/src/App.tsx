@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './auth/AuthProvider'
 import { AppShell } from './app/AppShell'
 import { LoginModal } from './app/LoginModal'
-import { usePathname } from './app/router'
+import { usePathname, useSearch } from './app/router'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { VerifyEmailPage } from './pages/VerifyEmailPage'
@@ -17,7 +17,6 @@ import { LikedSongsPage } from './pages/LikedSongsPage'
 import { PlaylistPage } from './pages/PlaylistPage'
 import { AdminRoute } from './pages/admin/AdminRoute'
 import { AdminUploadPage } from './pages/admin/AdminUploadPage'
-import { usePlayer } from './player/PlayerContext'
 import { PlayerProvider } from './player/PlayerProvider'
 import { PlayerBar } from './player/PlayerBar'
 import { NowPlayingPanel } from './player/NowPlayingPanel'
@@ -27,6 +26,7 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, sta
 
 function Routes() {
   const path = usePathname()
+  const search = useSearch()
   const detail = /^\/(artists|albums)\/([^/]+)$/.exec(path)
   if (detail) return detail[1] === 'artists' ? <ArtistPage id={detail[2]} /> : <AlbumPage id={detail[2]} />
   const playlist = /^\/playlists\/([^/]+)$/.exec(path)
@@ -40,15 +40,14 @@ function Routes() {
     case '/forgot-password': return <ForgotPasswordPage />
     case '/reset-password': return <ResetPasswordPage />
     case '/admin/upload': return <AdminRoute><AdminUploadPage /></AdminRoute>
-    case '/search': return <SearchPage />
+    case '/search': return <SearchPage key={search} />
     default: return <HomePage />
   }
 }
 
 function Shell() {
-  const { queueOpen } = usePlayer()
   return (
-    <AppShell player={<PlayerBar />} rightPanel={queueOpen ? <NowPlayingPanel /> : undefined}>
+    <AppShell player={<PlayerBar />} rightPanel={<NowPlayingPanel />}>
       <Routes />
     </AppShell>
   )

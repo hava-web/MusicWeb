@@ -1,16 +1,6 @@
 import { formatDuration } from '../components/format'
+import { Icon } from '../components/Icon'
 import { usePlayer } from './PlayerContext'
-
-const Icon = ({ d }: { d: string }) => (
-  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d={d} fill="currentColor" /></svg>
-)
-const ICONS = {
-  previous: 'M6 6h2v12H6zm3.5 6 8.5 6V6z',
-  next: 'M16 6h2v12h-2zM6 18l8.5-6L6 6z',
-  play: 'M8 5v14l11-7z',
-  pause: 'M6 5h4v14H6zm8 0h4v14h-4z',
-  queue: 'M3 6h12v2H3zm0 5h12v2H3zm0 5h8v2H3zm14-5v6.2a3 3 0 1 0 2 2.8V8h3V6h-5z',
-}
 
 const seconds = (s: number | null) => formatDuration(s === null ? null : s * 1000)
 
@@ -20,21 +10,26 @@ export function PlayerBar() {
   const has = p.current !== null
   return (
     <section className="player" aria-label="Trình phát">
-      <div className="player__now">
-        {p.current ? (
-          <>
-            <span className="player__title">{p.current.title}</span>
-            <span className="player__artist">{p.current.artistName}</span>
-          </>
-        ) : (
-          <span className="player__artist">Chưa phát bài nào</span>
-        )}
+      <div className="player__left">
+        <div className="player__art" aria-hidden="true">{p.current ? p.current.title.trim().charAt(0).toUpperCase() : <Icon name="note" />}</div>
+        <div className="player__now">
+          {p.current ? (
+            <>
+              <span className="player__title">{p.current.title}</span>
+              <span className="player__artist">{p.current.artistName}</span>
+            </>
+          ) : (
+            <span className="player__artist">Chưa phát bài nào</span>
+          )}
+        </div>
+        <button className="icon-btn" aria-label="Thích" aria-pressed="false" disabled={!has}><Icon name="heart" /></button>
       </div>
 
       <div className="player__center">
         <div className="player__controls">
+          <button className="icon-btn" aria-label="Xáo trộn" aria-pressed="false"><Icon name="shuffle" /></button>
           <button className="icon-btn" aria-label="Bài trước" onClick={p.previous} disabled={!has}>
-            <Icon d={ICONS.previous} />
+            <Icon name="previous" />
           </button>
           <button
             className="icon-btn icon-btn--primary"
@@ -42,11 +37,12 @@ export function PlayerBar() {
             onClick={p.isPlaying ? p.pause : p.play}
             disabled={!has && p.queue.length === 0}
           >
-            <Icon d={p.isPlaying ? ICONS.pause : ICONS.play} />
+            <Icon name={p.isPlaying ? 'pause' : 'play'} />
           </button>
           <button className="icon-btn" aria-label="Bài tiếp theo" onClick={p.next} disabled={p.queue.length === 0}>
-            <Icon d={ICONS.next} />
+            <Icon name="next" />
           </button>
+          <button className="icon-btn" aria-label="Lặp lại" aria-pressed="false"><Icon name="repeat" /></button>
         </div>
         <div className="player__progress">
           <span className="duration">{seconds(p.position)}</span>
@@ -67,8 +63,10 @@ export function PlayerBar() {
 
       <div className="player__side">
         <button className="icon-btn" aria-label="Hàng đợi" aria-pressed={p.queueOpen} onClick={p.toggleQueue}>
-          <Icon d={ICONS.queue} />
+          <Icon name="queue" />
         </button>
+        <button className="icon-btn" aria-label="Bạn bè đang nghe"><Icon name="friends" /></button>
+        <Icon name="volume" />
         <input
           type="range"
           className="range player__volume"

@@ -1,12 +1,19 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider'
-import { Link } from './router'
+import { Icon } from '../components/Icon'
+import { Link, navigate } from './router'
 
 type Props = { children: ReactNode; rightPanel?: ReactNode; player?: ReactNode }
+
+const CHIPS = ['Danh sách phát', 'Nghệ sĩ', 'Album']
+const TABS = ['Đang phát', 'Lời bài hát', 'Bạn bè']
 
 export function AppShell({ children, rightPanel, player }: Props) {
   const { user, status, logout, openLoginModal } = useAuth()
   const [navOpen, setNavOpen] = useState(false)
+  const [chip, setChip] = useState<string | null>(null)
+  const [tab, setTab] = useState(TABS[0])
+  const [query, setQuery] = useState('')
   const [light, setLight] = useState(() => document.documentElement.dataset.theme === 'light')
 
   const toggleTheme = () => {
@@ -16,44 +23,108 @@ export function AppShell({ children, rightPanel, player }: Props) {
     else delete document.documentElement.dataset.theme
   }
 
+  const submitSearch = (e: FormEvent) => {
+    e.preventDefault()
+    const q = query.trim()
+    navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search')
+  }
+
+  const signedIn = status === 'signedIn' && user
+  const isAdmin = signedIn && user.role.toLowerCase() === 'admin'
+
   return (
-    <div className={rightPanel ? 'shell shell--with-panel' : 'shell'}>
-      <div className="shell__bar">
-        <span className="shell__brand" style={{ margin: 0 }}>MusicWeb</span>
-        <button
-          className="btn btn--ghost"
-          aria-expanded={navOpen}
-          aria-controls="shell-side"
-          onClick={() => setNavOpen((v) => !v)}
-        >
-          Menu
-        </button>
-      </div>
-      <aside id="shell-side" className={`panel shell__side${navOpen ? ' shell__side--open' : ''}`}>
-        <div className="shell__brand">MusicWeb</div>
-        <nav className="shell__nav" aria-label="Điều hướng chính" onClick={() => setNavOpen(false)}>
-          <Link href="/">Trang chủ</Link>
-          <Link href="/search">Tìm kiếm</Link>
-          {status === 'signedIn' && <Link href="/library">Thư viện</Link>}
-          {status === 'signedIn' && <Link href="/liked">Bài hát đã thích</Link>}
-        </nav>
-        <div className="shell__actions">
-          {status === 'signedIn' && user ? (
-            <>
-              <span>{user.displayName}</span>
-              <button className="btn btn--ghost" onClick={() => void logout()}>Đăng xuất</button>
-            </>
-          ) : (
-            <>
-              <button className="btn btn--primary" onClick={openLoginModal}>Đăng nhập</button>
-              <Link className="btn btn--ghost" href="/register">Đăng ký</Link>
-            </>
-          )}
-          <button className="btn btn--ghost" onClick={toggleTheme}>{light ? 'Giao diện tối' : 'Giao diện sáng'}</button>
+    <div className="shell">
+      {navOpen && <div className="shell__backdrop" onClick={() => setNavOpen(false)} />}
+      <aside id="shell-side" aria-label="Thư viện của bạn" className={`shell__side${navOpen ? ' shell__side--open' : ''}`}>
+        <div className="panel shell__nav-card">
+          <Link href="/" className="brand" aria-label="Cadence, về trang chủ">
+            <span className="brand__mark"><Icon name="note" size={18} /></span>
+            <span className="brand__name">Cadence</span>
+          </Link>
+          <nav className="shell__nav" aria-label="Điều hướng chính" onClick={() => setNavOpen(false)}>
+            <Link href="/"><Icon name="home" /> Trang chủ</Link>
+            <Link href="/search"><Icon name="search" /> Tìm kiếm</Link>
+            {signedIn && <Link href="/library">Thư viện</Link>}
+            {signedIn && <Link href="/liked">Bài hát đã thích</Link>}
+          </nav>
+        </div>
+        <div className="panel shell__library">
+          <div className="row">
+            <h2 className="shell__library-title">Thư viện của bạn</h2>
+            <button className="icon-btn" aria-label="Tạo mới"><Icon name="plus" /></button>
+          </div>
+          <div className="chips" role="group" aria-label="Lọc thư viện">
+            {CHIPS.map((c) => (
+              <button key={c} className="chip" aria-pressed={chip === c} onClick={() => setChip(chip === c ? null : c)}>{c}</button>
+            ))}
+          </div>
+          <ul className="plain shell__library-list" aria-label="Danh sách thư viện">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className="lib-row lib-row--placeholder" aria-hidden="true">
+                <span className="lib-row__art" />
+                <span className="lib-row__lines"><span /><span /></span>
+              </li>
+            ))}
+          </ul>
         </div>
       </aside>
-      <main className="panel shell__main">{children}</main>
-      {rightPanel && <aside className="panel shell__panel">{rightPanel}</aside>}
+
+      <div className="panel shell__centre">
+        <header className="topbar">
+          <button
+            className="icon-btn topbar__menu"
+            aria-label="Mở menu thư viện"
+            aria-expanded={navOpen}
+            aria-controls="shell-side"
+            onClick={() => setNavOpen((v) => !v)}
+          >
+            <Icon name="menu" />
+          </button>
+          <button className="icon-btn icon-btn--filled" aria-label="Quay lại" onClick={() => window.history.back()}><Icon name="back" /></button>
+          <button className="icon-btn icon-btn--filled" aria-label="Tiến tới" onClick={() => window.history.forward()}><Icon name="forward" /></button>
+          <form role="search" className="topbar__search" onSubmit={submitSearch}>
+            <Icon name="search" />
+            <input
+              type="search"
+              aria-label="Tìm kiếm"
+              placeholder="Bạn muốn nghe gì?"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </form>
+          <div className="topbar__actions">
+            {isAdmin && <Link className="btn btn--ghost btn--sm" href="/admin/upload"><Icon name="studio" size={16} /> Studio Panel</Link>}
+            <button className="icon-btn" aria-label={light ? 'Giao diện tối' : 'Giao diện sáng'} onClick={toggleTheme}><Icon name="theme" /></button>
+            <button className="icon-btn" aria-label="Thông báo"><Icon name="bell" /></button>
+            {signedIn ? (
+              <>
+                <span className="avatar" aria-hidden="true">{user.displayName.trim().charAt(0).toUpperCase()}</span>
+                <span className="topbar__name">{user.displayName}</span>
+                <button className="btn btn--ghost btn--sm" onClick={() => void logout()}>Đăng xuất</button>
+              </>
+            ) : (
+              <>
+                <Link className="btn btn--ghost btn--sm" href="/register">Đăng ký</Link>
+                <button className="btn btn--primary btn--sm" onClick={openLoginModal}>Đăng nhập</button>
+              </>
+            )}
+          </div>
+        </header>
+        <main className="shell__main">{children}</main>
+      </div>
+
+      {rightPanel && (
+        <aside className="panel shell__panel" aria-label="Bảng đang phát">
+          <div className="tabs-bar" role="tablist" aria-label="Bảng đang phát">
+            {TABS.map((t) => (
+              <button key={t} role="tab" id={`np-tab-${t}`} aria-selected={tab === t} aria-controls="np-body" className="tab" onClick={() => setTab(t)}>{t}</button>
+            ))}
+          </div>
+          <div id="np-body" role="tabpanel" aria-labelledby={`np-tab-${tab}`} className="shell__panel-body">
+            {tab === TABS[0] ? rightPanel : <p className="card__sub">Sắp có</p>}
+          </div>
+        </aside>
+      )}
       <div className="shell__player">{player}</div>
     </div>
   )
