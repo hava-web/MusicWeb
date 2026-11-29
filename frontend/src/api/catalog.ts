@@ -3,12 +3,12 @@ import type { PlayableTrack } from '../player/PlayerContext'
 
 export type TrackDto = {
   id: string; title: string; artistId: string; artistName: string; albumId: string; albumTitle: string
-  coverKey: string | null; durationMs: number; playsCount: number
+  coverUrl: string | null; durationMs: number; playsCount: number
 }
 export type AlbumSummaryDto = {
-  id: string; title: string; artistId: string; artistName: string; releaseYear: number | null; coverKey: string | null
+  id: string; title: string; artistId: string; artistName: string; releaseYear: number | null; coverUrl: string | null
 }
-export type ArtistSummaryDto = { id: string; name: string; imageKey: string | null }
+export type ArtistSummaryDto = { id: string; name: string; isVerified: boolean; imageUrl: string | null }
 export type SearchResponse = { tracks: TrackDto[]; albums: AlbumSummaryDto[]; artists: ArtistSummaryDto[] }
 export type ArtistPageDto = {
   id: string; name: string; bio: string | null; imageUrl?: string | null; topTracks: TrackDto[]; albums: AlbumSummaryDto[]
@@ -31,7 +31,12 @@ async function get<T>(path: string): Promise<T> {
   return (await res.json()) as T
 }
 
-export const fetchGenres = () => get<GenreDto[]>('/api/genres')
+export const fetchGenres = (all = false) => get<GenreDto[]>(all ? '/api/genres?all=true' : '/api/genres')
+export type PagedTracks = { items: TrackDto[]; page: number; pageSize: number; total: number }
+export const GENRE_PAGE_SIZE = 20
+export const fetchGenreTracks = (id: string, page: number) =>
+  get<PagedTracks>(`/api/genres/${encodeURIComponent(id)}/tracks?page=${page}&pageSize=${GENRE_PAGE_SIZE}`)
+export const genreImage = (g: GenreDto): string | null => g.imageUrl ?? (g.hasImage ? `/api/images/genre/${g.id}` : null)
 export const fetchHome = () => get<HomeResponse>('/api/home')
 export const fetchSearch = (q: string) => get<SearchResponse>(`/api/search?q=${encodeURIComponent(q)}`)
 export const fetchArtist = (id: string) => get<ArtistPageDto>(`/api/artists/${encodeURIComponent(id)}`)

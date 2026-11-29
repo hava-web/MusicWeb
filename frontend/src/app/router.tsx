@@ -44,3 +44,8 @@ export function Link({ href, onClick, ...rest }: AnchorHTMLAttributes<HTMLAnchor
   }
   return <a href={href} onClick={handle} {...rest} />
 }
+
+/** Replace the current URL without adding a history entry or notifying route listeners (no remount). */
+export function replaceUrl(to: string) {
+  window.history.replaceState(null, '', to)
+}

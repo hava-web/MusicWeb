@@ -10,6 +10,7 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { HomePage } from './pages/HomePage'
 import { SearchPage } from './pages/SearchPage'
+import { GenrePage } from './pages/GenrePage'
 import { ArtistPage } from './pages/ArtistPage'
 import { AlbumPage } from './pages/AlbumPage'
 import { LibraryPage } from './pages/LibraryPage'
@@ -29,6 +30,8 @@ function Routes() {
   const search = useSearch()
   const detail = /^\/(artists|albums)\/([^/]+)$/.exec(path)
   if (detail) return detail[1] === 'artists' ? <ArtistPage id={detail[2]} /> : <AlbumPage id={detail[2]} />
+  const genre = /^\/genres\/([^/]+)$/.exec(path)
+  if (genre) return <GenrePage id={genre[1]} />
   const playlist = /^\/playlists\/([^/]+)$/.exec(path)
   if (playlist) return <PlaylistPage id={playlist[1]} />
   switch (path) {

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchGenres, fetchHome, type GenreDto, type ShelfItemDto } from '../api/catalog'
+import { fetchGenres, fetchHome, genreImage, type ShelfItemDto } from '../api/catalog'
 import { Cover } from '../components/Cover'
 import { Link } from '../app/router'
 import { readRecentlyPlayed } from './recentlyPlayed'
@@ -32,13 +32,9 @@ function itemHref(i: ShelfItemDto): string | null {
   return `/${i.type === 'album' ? 'albums' : 'artists'}/${i.id}`
 }
 
-function genreImage(g: GenreDto): string | null {
-  return g.imageUrl ?? (g.hasImage ? `/api/images/genre/${g.id}` : null)
-}
-
 export function HomePage() {
   const home = useQuery({ queryKey: ['home'], queryFn: fetchHome })
-  const genres = useQuery({ queryKey: ['genres'], queryFn: fetchGenres })
+  const genres = useQuery({ queryKey: ['genres'], queryFn: () => fetchGenres() })
   const [chip, setChip] = useState(CHIPS[0])
   const [recent] = useState(readRecentlyPlayed)
 
