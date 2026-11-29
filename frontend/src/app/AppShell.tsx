@@ -36,7 +36,7 @@ export function AppShell({ children, rightPanel, player }: Props) {
   const isAdmin = signedIn && user.role.toLowerCase() === 'admin'
 
   return (
-    <div className="shell">
+    <div className={`shell${rightPanel && !queueOpen ? ' shell--panel-closed' : ''}`}>
       {navOpen && <div className="shell__backdrop" onClick={() => setNavOpen(false)} />}
       <aside id="shell-side" aria-label="Thư viện của bạn" className={`shell__side${navOpen ? ' shell__side--open' : ''}`}>
         <div className="panel shell__nav-card">

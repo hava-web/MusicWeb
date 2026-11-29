@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetCsrfToken } from '../auth/api'
 import { json, mockFetch } from '../test/mockFetch'
 import { renderWithProviders } from '../test/renderWithProviders'
+import { PlayerBar } from '../player/PlayerBar'
+import { PlayerProvider } from '../player/PlayerProvider'
 import { AppShell } from './AppShell'
 
 const me = { id: '1', email: 'a@b.c', displayName: 'Lan Anh', role: 'user' }
@@ -104,5 +106,46 @@ describe('AppShell library list', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Album' }))
     expect(within(list).queryByRole('link', { name: /Chill/ })).not.toBeInTheDocument()
     expect(within(list).getByRole('link', { name: /Hồng Nhan/ })).toBeInTheDocument()
+  })
+})
+
+describe('AppShell queue toggle at wide widths', () => {
+  const wide = (matches: boolean) =>
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }))
+
+  it('QueueButton_Wide_CollapsesAndExpandsPanel', async () => {
+    wide(true)
+    mockFetch({ 'GET /api/auth/me': () => json(401) })
+    renderWithProviders(
+      <PlayerProvider>
+        <AppShell rightPanel={<p>nội dung đang phát</p>} player={<PlayerBar />}><h1>Trang</h1></AppShell>
+      </PlayerProvider>,
+    )
+    const btn = screen.getByRole('button', { name: 'Hàng đợi' })
+    const panel = screen.getByRole('complementary', { name: 'Bảng đang phát' })
+    const shell = panel.closest('.shell')!
+    expect(btn).toHaveAttribute('aria-pressed', 'true')
+    expect(panel).toHaveClass('shell__panel--open')
+    expect(shell).not.toHaveClass('shell--panel-closed')
+    await userEvent.click(btn)
+    expect(btn).toHaveAttribute('aria-pressed', 'false')
+    expect(panel).not.toHaveClass('shell__panel--open')
+    expect(shell).toHaveClass('shell--panel-closed')
+    await userEvent.click(btn)
+    expect(btn).toHaveAttribute('aria-pressed', 'true')
+    expect(shell).not.toHaveClass('shell--panel-closed')
+  })
+
+  it('Library_PlaylistSubtitle_AlwaysShowsTrackCount', async () => {
+    mockFetch({
+      'GET /api/auth/me': () => json(200, me),
+      'GET /api/me/playlists': () => json(200, [{ id: 'p1', name: 'Chill', trackCount: 3, createdAt: '2026-01-01T00:00:00Z' }]),
+      'GET /api/me/follows': () => json(200, []),
+      'GET /api/me/saved-albums': () => json(200, []),
+    })
+    renderWithProviders(<AppShell><h1>Trang</h1></AppShell>)
+    const link = await screen.findByRole('link', { name: /Chill/ })
+    expect(link).toHaveTextContent('Danh sách phát · 3 bài')
+    expect(link).not.toHaveTextContent('Lan Anh')
   })
 })

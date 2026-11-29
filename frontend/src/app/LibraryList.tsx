@@ -11,7 +11,7 @@ type Row = { key: string; kind: LibraryFilter; href: string; title: string; subt
 
 /** The sidebar library: playlists, followed artists and saved albums. Guests get a prompt and no request. */
 export function LibraryList({ filter }: { filter: LibraryFilter | null }) {
-  const { user, status, openLoginModal } = useAuth()
+  const { status, openLoginModal } = useAuth()
   const signedIn = status === 'signedIn'
   const playlists = useQuery({ queryKey: ['playlists'], queryFn: fetchPlaylists, enabled: signedIn })
   const follows = useQuery({ queryKey: ['follows'], queryFn: fetchFollows, enabled: signedIn })
@@ -20,7 +20,7 @@ export function LibraryList({ filter }: { filter: LibraryFilter | null }) {
   const rows = useMemo<Row[]>(() => [
     ...(playlists.data ?? []).map((p): Row => ({
       key: `p-${p.id}`, kind: 'Danh sách phát', href: `/playlists/${encodeURIComponent(p.id)}`, title: p.name,
-      subtitle: `Danh sách phát · ${user?.displayName ?? `${p.trackCount} bài`}`, imageUrl: null, round: false,
+      subtitle: `Danh sách phát · ${p.trackCount} bài`, imageUrl: null, round: false,
     })),
     ...(follows.data ?? []).map((a): Row => ({
       key: `a-${a.id}`, kind: 'Nghệ sĩ', href: `/artists/${encodeURIComponent(a.id)}`, title: a.name,
@@ -30,7 +30,7 @@ export function LibraryList({ filter }: { filter: LibraryFilter | null }) {
       key: `b-${a.id}`, kind: 'Album', href: `/albums/${encodeURIComponent(a.id)}`, title: a.title,
       subtitle: `Album · ${a.artistName}`, imageUrl: a.coverUrl ?? null, round: false,
     })),
-  ], [playlists.data, follows.data, albums.data, user])
+  ], [playlists.data, follows.data, albums.data])
 
   if (status === 'loading') return null
   if (!signedIn) {

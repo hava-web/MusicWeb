@@ -56,7 +56,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [duration, setDuration] = useState<number | null>(null)
   const [volume, setVolumeState] = useState(1)
   const [previewLimitReached, setPreviewLimit] = useState(false)
-  const [queueOpen, setQueueOpen] = useState(false)
+  const [queueOpen, setQueueOpen] = useState(wideScreen)
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<RepeatMode>('off')
 

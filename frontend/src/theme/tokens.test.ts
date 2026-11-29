@@ -30,9 +30,10 @@ describe('design tokens', () => {
     expect(offenders).toEqual([])
   })
 
-  it('Shell_CssHidesNowPlayingBelow1280AndTurnsSidebarIntoMenuBelow768', () => {
+  it('Shell_CssPanelIsToggleableAndSidebarBecomesMenuBelow768', () => {
     const css = read(join(src, 'index.css'))
-    expect(css).toMatch(/@media \(max-width: 1279px\)[^{]*{[^@]*\.shell__panel\s*{\s*display:\s*none/)
+    expect(css).toMatch(/\.shell__panel:not\(\.shell__panel--open\)\s*{\s*display:\s*none/)
+    expect(css).toMatch(/@media \(max-width: 1279px\)[^{]*{[^@]*\.shell__panel--open\s*{[^}]*position:\s*fixed/)
     expect(css).toContain('@media (max-width: 767px)')
     expect(css).toMatch(/\.shell__panel\s*{[^}]*width:\s*320px|grid-template-columns:[^;]*320px/)
   })
