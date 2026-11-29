@@ -11,16 +11,17 @@ export type AlbumSummaryDto = {
 export type ArtistSummaryDto = { id: string; name: string; imageKey: string | null }
 export type SearchResponse = { tracks: TrackDto[]; albums: AlbumSummaryDto[]; artists: ArtistSummaryDto[] }
 export type ArtistPageDto = {
-  id: string; name: string; bio: string | null; imageKey: string | null; topTracks: TrackDto[]; albums: AlbumSummaryDto[]
+  id: string; name: string; bio: string | null; imageUrl?: string | null; topTracks: TrackDto[]; albums: AlbumSummaryDto[]
 }
 export type AlbumPageDto = {
-  id: string; title: string; artistId: string; artistName: string; releaseYear: number | null; coverKey: string | null
+  id: string; title: string; artistId: string; artistName: string; releaseYear: number | null; coverUrl?: string | null
   tracks: TrackDto[]
 }
 export type ShelfItemDto = {
-  type: 'track' | 'album' | 'artist'; id: string; title: string; subtitle: string | null
-  imageKey: string | null; albumId: string | null; durationMs: number | null
+  type: 'track' | 'album' | 'artist'; id: string; title: string; subtitle: string | null; imageUrl: string | null
+  artistId: string | null; artistName: string | null; albumId: string | null; albumTitle: string | null; durationMs: number | null
 }
+export type GenreDto = { id: string; name: string; hasImage: boolean; imageUrl: string | null }
 export type ShelfDto = { id: string; title: string; items: ShelfItemDto[] }
 export type HomeResponse = { shelves: ShelfDto[] }
 
@@ -30,6 +31,7 @@ async function get<T>(path: string): Promise<T> {
   return (await res.json()) as T
 }
 
+export const fetchGenres = () => get<GenreDto[]>('/api/genres')
 export const fetchHome = () => get<HomeResponse>('/api/home')
 export const fetchSearch = (q: string) => get<SearchResponse>(`/api/search?q=${encodeURIComponent(q)}`)
 export const fetchArtist = (id: string) => get<ArtistPageDto>(`/api/artists/${encodeURIComponent(id)}`)

@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { addRecentlyPlayed } from './recentlyPlayed'
 import { fetchArtist, fetchFollowing, setFollowing, toPlayable } from '../api/catalog'
 import { useAuth } from '../auth/AuthProvider'
 import { Link, navigate } from '../app/router'
@@ -19,6 +21,9 @@ export function ArtistPage({ id }: { id: string }) {
     onSuccess: (_r, next) => qc.setQueryData(followKey, next),
   })
 
+  useEffect(() => {
+    if (data) addRecentlyPlayed({ id: data.id, kind: 'artist', title: data.name, subtitle: '', imageUrl: data.imageUrl ?? null })
+  }, [data])
   if (isPending) return <p>Đang tải…</p>
   if (isError) return <p className="msg msg--error" role="alert">Không tìm thấy nghệ sĩ.</p>
 
@@ -31,7 +36,7 @@ export function ArtistPage({ id }: { id: string }) {
   return (
     <section>
       <header className="hero">
-        <Cover title={data.name} round size="lg" />
+        <Cover title={data.name} round size="lg" src={data.imageUrl} />
         <div>
           <h1>{data.name}</h1>
           <button className="btn btn--ghost" disabled={status === 'loading' || toggle.isPending} onClick={onFollow}>

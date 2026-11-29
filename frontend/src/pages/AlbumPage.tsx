@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { addRecentlyPlayed } from './recentlyPlayed'
 import { fetchAlbum, toPlayable } from '../api/catalog'
 import { Link } from '../app/router'
 import { Cover } from '../components/Cover'
@@ -11,6 +13,9 @@ export function AlbumPage({ id }: { id: string }) {
   const player = usePlayer()
   const { status } = useAuth()
   const { data, isPending, isError } = useQuery({ queryKey: ['album', id], queryFn: () => fetchAlbum(id) })
+  useEffect(() => {
+    if (data) addRecentlyPlayed({ id: data.id, kind: 'album', title: data.title, subtitle: data.artistName, imageUrl: data.coverUrl ?? null })
+  }, [data])
   if (isPending) return <p>Đang tải…</p>
   if (isError) return <p className="msg msg--error" role="alert">Không tìm thấy album.</p>
 
@@ -19,7 +24,7 @@ export function AlbumPage({ id }: { id: string }) {
   return (
     <section>
       <header className="hero">
-        <Cover title={data.title} size="lg" />
+        <Cover title={data.title} size="lg" src={data.coverUrl} />
         <div>
           <p className="eyebrow">Album</p>
           <h1>{data.title}</h1>

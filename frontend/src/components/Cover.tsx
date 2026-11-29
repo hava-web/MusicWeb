@@ -1,11 +1,10 @@
-/**
- * The backend exposes only CoverKey / ImageKey (a storage key) and no public image URL endpoint,
- * so a token-coloured placeholder is rendered. Swap in an <img> once an endpoint exists.
- */
-export function Cover({ title, round = false, size = 'md' }: { title: string; round?: boolean; size?: 'sm' | 'md' | 'lg' }) {
+/** Artwork square (or circle). Shows the image when `src` is given, else a token-coloured placeholder initial. */
+export function Cover({ title, round = false, size = 'md', src = null }: {
+  title: string; round?: boolean; size?: 'sm' | 'md' | 'lg'; src?: string | null
+}) {
   return (
     <div className={`cover cover--${size}${round ? ' cover--round' : ''}`} aria-hidden="true">
-      {title.trim().charAt(0).toUpperCase()}
+      {src ? <img className="cover__img" src={src} alt="" loading="lazy" /> : title.trim().charAt(0).toUpperCase()}
     </div>
   )
 }
