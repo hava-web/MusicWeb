@@ -6,7 +6,11 @@ export type PlayableTrack = {
   artistName: string
   durationMs: number | null
   isAvailable: boolean
+  artistId?: string
+  coverUrl?: string | null
 }
+
+export type RepeatMode = 'off' | 'all' | 'one'
 
 export type PlayerApi = {
   /** Play one track now (inserted after the current one). No-op for an unavailable track. */
@@ -38,6 +42,13 @@ export type PlayerApi = {
   /** Empty Up Next; the current track stays. */
   clearQueue(): void
 
+  shuffle: boolean
+  /** Turn shuffle on (randomises the order of Up Next in memory) or off (order is kept). */
+  toggleShuffle(): void
+  repeat: RepeatMode
+  /** off -> all -> one -> off. */
+  cycleRepeat(): void
+
   previewLimitReached: boolean
   dismissPreviewLimit(): void
   queueOpen: boolean
@@ -46,6 +57,8 @@ export type PlayerApi = {
 
 export const MAX_QUEUE = 200
 export const PREVIEW_SECONDS = 30
+/** Played seconds after which a signed-in user's play is reported once. */
+export const PLAY_REPORT_SECONDS = 30
 
 /** Default when no provider is mounted (page tests): everything is a no-op. */
 const noop: PlayerApi = {
@@ -53,6 +66,7 @@ const noop: PlayerApi = {
   current: null, queue: [], isPlaying: false, position: 0, duration: null, volume: 1,
   play() {}, pause() {}, next() {}, previous() {}, seek() {}, setVolume() {},
   enqueue: () => false, removeFromQueue() {}, clearQueue() {},
+  shuffle: false, toggleShuffle() {}, repeat: 'off', cycleRepeat() {},
   previewLimitReached: false, dismissPreviewLimit() {},
   queueOpen: false, toggleQueue() {},
 }

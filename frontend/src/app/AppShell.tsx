@@ -1,17 +1,20 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { Icon } from '../components/Icon'
+import { usePlayer } from '../player/PlayerContext'
+import { LibraryList, type LibraryFilter } from './LibraryList'
 import { Link, navigate } from './router'
 
 type Props = { children: ReactNode; rightPanel?: ReactNode; player?: ReactNode }
 
-const CHIPS = ['Danh sách phát', 'Nghệ sĩ', 'Album']
+const CHIPS: LibraryFilter[] = ['Danh sách phát', 'Nghệ sĩ', 'Album']
 const TABS = ['Đang phát', 'Lời bài hát', 'Bạn bè']
 
 export function AppShell({ children, rightPanel, player }: Props) {
   const { user, status, logout, openLoginModal } = useAuth()
+  const { queueOpen, toggleQueue } = usePlayer()
   const [navOpen, setNavOpen] = useState(false)
-  const [chip, setChip] = useState<string | null>(null)
+  const [chip, setChip] = useState<LibraryFilter | null>(null)
   const [tab, setTab] = useState(TABS[0])
   const [query, setQuery] = useState('')
   const [light, setLight] = useState(() => document.documentElement.dataset.theme === 'light')
@@ -58,14 +61,7 @@ export function AppShell({ children, rightPanel, player }: Props) {
               <button key={c} className="chip" aria-pressed={chip === c} onClick={() => setChip(chip === c ? null : c)}>{c}</button>
             ))}
           </div>
-          <ul className="plain shell__library-list" aria-label="Danh sách thư viện">
-            {[0, 1, 2].map((i) => (
-              <li key={i} className="lib-row lib-row--placeholder" aria-hidden="true">
-                <span className="lib-row__art" />
-                <span className="lib-row__lines"><span /><span /></span>
-              </li>
-            ))}
-          </ul>
+          <LibraryList filter={chip} />
         </div>
       </aside>
 
@@ -114,7 +110,10 @@ export function AppShell({ children, rightPanel, player }: Props) {
       </div>
 
       {rightPanel && (
-        <aside className="panel shell__panel" aria-label="Bảng đang phát">
+        <aside className={`panel shell__panel${queueOpen ? ' shell__panel--open' : ''}`} aria-label="Bảng đang phát">
+          <button className="icon-btn shell__panel-close" aria-label="Đóng bảng đang phát" onClick={toggleQueue}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7l1.4-1.4 6.3 6.3 6.3-6.3z" fill="currentColor" /></svg>
+          </button>
           <div className="tabs-bar" role="tablist" aria-label="Bảng đang phát">
             {TABS.map((t) => (
               <button key={t} role="tab" id={`np-tab-${t}`} aria-selected={tab === t} aria-controls="np-body" className="tab" onClick={() => setTab(t)}>{t}</button>

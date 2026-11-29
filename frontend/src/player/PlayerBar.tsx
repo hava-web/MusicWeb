@@ -1,6 +1,9 @@
+import { HeartButton } from '../components/HeartButton'
 import { formatDuration } from '../components/format'
 import { Icon } from '../components/Icon'
 import { usePlayer } from './PlayerContext'
+
+const REPEAT_LABEL = { off: 'Lặp lại: tắt', all: 'Lặp lại tất cả', one: 'Lặp lại một bài' } as const
 
 const seconds = (s: number | null) => formatDuration(s === null ? null : s * 1000)
 
@@ -11,7 +14,9 @@ export function PlayerBar() {
   return (
     <section className="player" aria-label="Trình phát">
       <div className="player__left">
-        <div className="player__art" aria-hidden="true">{p.current ? p.current.title.trim().charAt(0).toUpperCase() : <Icon name="note" />}</div>
+        <div className="player__art" aria-hidden="true">
+          {p.current?.coverUrl ? <img className="cover__img" src={p.current.coverUrl} alt="" /> : p.current ? p.current.title.trim().charAt(0).toUpperCase() : <Icon name="note" />}
+        </div>
         <div className="player__now">
           {p.current ? (
             <>
@@ -22,12 +27,14 @@ export function PlayerBar() {
             <span className="player__artist">Chưa phát bài nào</span>
           )}
         </div>
-        <button className="icon-btn" aria-label="Thích" aria-pressed="false" disabled={!has}><Icon name="heart" /></button>
+        <HeartButton trackId={p.current?.id ?? null} />
       </div>
 
       <div className="player__center">
         <div className="player__controls">
-          <button className="icon-btn" aria-label="Xáo trộn" aria-pressed="false"><Icon name="shuffle" /></button>
+          <button className={`icon-btn${p.shuffle ? ' icon-btn--on' : ''}`} aria-label="Xáo trộn" aria-pressed={p.shuffle} onClick={p.toggleShuffle}>
+            <Icon name="shuffle" />
+          </button>
           <button className="icon-btn" aria-label="Bài trước" onClick={p.previous} disabled={!has}>
             <Icon name="previous" />
           </button>
@@ -42,7 +49,9 @@ export function PlayerBar() {
           <button className="icon-btn" aria-label="Bài tiếp theo" onClick={p.next} disabled={p.queue.length === 0}>
             <Icon name="next" />
           </button>
-          <button className="icon-btn" aria-label="Lặp lại" aria-pressed="false"><Icon name="repeat" /></button>
+          <button className={`icon-btn${p.repeat === 'off' ? '' : ' icon-btn--on'}`} aria-label={REPEAT_LABEL[p.repeat]} aria-pressed={p.repeat !== 'off'} onClick={p.cycleRepeat}>
+            <Icon name="repeat" />
+          </button>
         </div>
         <div className="player__progress">
           <span className="duration">{seconds(p.position)}</span>

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { PlayableTrack } from '../player/PlayerContext'
+import { TrackMoreMenu } from './TrackMoreMenu'
 import { Cover } from './Cover'
 import { formatDuration } from './format'
 
@@ -14,12 +15,15 @@ type Props = {
   albumTitle?: string | null
   /** When set, a plays column is shown before the duration. */
   plays?: number
+  /** Show the "more" menu with "Thêm vào hàng đợi". */
+  queueable?: boolean
 }
 
-export function TrackRow({ index, track, onPlay, actions, coverUrl = null, showCover = false, albumTitle = null, plays }: Props) {
+export function TrackRow({ index, track, onPlay, actions, coverUrl = null, showCover = false, albumTitle = null, plays, queueable = false }: Props) {
   const ok = track.isAvailable
+  const extra = queueable ? <span className="track__actions">{actions}<TrackMoreMenu track={track} /></span> : actions
   return (
-    <li className={`track${actions ? ' track--actions' : ''}${showCover ? ' track--cover' : ''}${plays !== undefined ? ' track--plays' : ''}${ok ? '' : ' track--unavailable'}`}>
+    <li className={`track${extra ? ' track--actions' : ''}${showCover ? ' track--cover' : ''}${plays !== undefined ? ' track--plays' : ''}${ok ? '' : ' track--unavailable'}`}>
       <span className="track__n">{index + 1}</span>
       {showCover && <Cover title={track.title} size="sm" src={coverUrl} />}
       <button className="track__play" disabled={!ok} onClick={() => ok && onPlay()} aria-label={`Phát ${track.title}`}>
@@ -28,7 +32,7 @@ export function TrackRow({ index, track, onPlay, actions, coverUrl = null, showC
       </button>
       {plays !== undefined && <span className="track__plays">{plays.toLocaleString('vi-VN')}</span>}
       <span className="duration">{formatDuration(track.durationMs)}</span>
-      {actions}
+      {extra}
     </li>
   )
 }

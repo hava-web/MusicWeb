@@ -63,6 +63,9 @@ export async function setFollowing(artistId: string, follow: boolean): Promise<v
 }
 
 /** The catalog only returns visible tracks, so every track it returns is playable. */
-export const toPlayable = (t: Pick<TrackDto, 'id' | 'title' | 'artistName' | 'durationMs'>): PlayableTrack => ({
+export const toPlayable = (
+  t: Pick<TrackDto, 'id' | 'title' | 'artistName' | 'durationMs'> & Partial<Pick<TrackDto, 'artistId' | 'coverUrl'>>,
+): PlayableTrack => ({
   id: t.id, title: t.title, artistName: t.artistName, durationMs: t.durationMs, isAvailable: true,
+  artistId: t.artistId, coverUrl: t.coverUrl ?? null,
 })

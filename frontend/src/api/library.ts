@@ -9,8 +9,8 @@ export type Playlist = { id: string; name: string; createdAt: string; tracks: Pl
 export type LikedTrack = {
   id: string; isAvailable: boolean; title: string | null; albumId: string | null; artistName: string | null; durationMs: number | null
 }
-export type SavedAlbum = { id: string; title: string; coverKey: string | null; artistName: string }
-export type FollowedArtist = { id: string; name: string; imageKey: string | null }
+export type SavedAlbum = { id: string; title: string; coverKey: string | null; artistName: string; coverUrl?: string | null }
+export type FollowedArtist = { id: string; name: string; imageKey: string | null; imageUrl?: string | null }
 
 export const MAX_TRACKS_PER_PLAYLIST = 500
 export const MAX_PLAYLISTS = 200
@@ -62,3 +62,5 @@ export const addTrack = (id: string, trackId: string) => write(`/api/me/playlist
 export const removeTrack = (id: string, trackId: string) => write(`/api/me/playlists/${enc(id)}/tracks/${enc(trackId)}`, 'DELETE')
 export const saveOrder = (id: string, trackIds: string[]) => write(`/api/me/playlists/${enc(id)}/order`, 'PUT', { trackIds })
 export const unlikeTrack = (trackId: string) => write(`/api/me/liked/${enc(trackId)}`, 'DELETE')
+export const likeTrack = (trackId: string) => write(`/api/me/liked/${enc(trackId)}`, 'PUT')
+export const fetchIsLiked = async (trackId: string) => (await get<{ active: boolean }>(`/api/me/liked/${enc(trackId)}`)).active

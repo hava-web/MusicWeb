@@ -97,7 +97,7 @@ export function SearchPage() {
             <section aria-labelledby="search-tracks"><h2 id="search-tracks">Bài hát</h2>
               <ul className="plain">
                 {data.tracks.map((t, i) => (
-                  <TrackRow key={t.id} index={i} track={toPlayable(t)} showCover coverUrl={t.coverUrl} albumTitle={t.albumTitle}
+                  <TrackRow key={t.id} index={i} track={toPlayable(t)} showCover coverUrl={t.coverUrl} albumTitle={t.albumTitle} queueable
                     onPlay={() => player.playTrack(toPlayable(t))} />
                 ))}
               </ul>

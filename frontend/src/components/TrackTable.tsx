@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { PlayableTrack } from '../player/PlayerContext'
+import { TrackMoreMenu } from './TrackMoreMenu'
 import { Cover } from './Cover'
 import { formatDuration } from './format'
 
@@ -22,7 +23,7 @@ export function TrackTable({ tracks, meta, onPlay, actions }: Props) {
           <th scope="col">Tiêu đề</th>
           <th scope="col" className="col-plays">Lượt nghe</th>
           <th scope="col" className="col-dur">Thời lượng</th>
-          {actions && <th scope="col" className="col-act"><span className="sr-only">Thao tác</span></th>}
+          <th scope="col" className="col-act"><span className="sr-only">Thao tác</span></th>
         </tr>
       </thead>
       <tbody>
@@ -43,7 +44,7 @@ export function TrackTable({ tracks, meta, onPlay, actions }: Props) {
               </td>
               <td className="col-plays">{m.plays === undefined ? '' : m.plays.toLocaleString('vi-VN')}</td>
               <td className="col-dur"><span className="duration">{formatDuration(t.durationMs)}</span></td>
-              {actions && <td className="col-act">{actions(t)}</td>}
+              <td className="col-act"><span className="track__actions">{actions?.(t)}<TrackMoreMenu track={t} /></span></td>
             </tr>
           )
         })}

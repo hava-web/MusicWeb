@@ -78,3 +78,31 @@ describe('AppShell', () => {
     for (const n of ['Quay lại', 'Tiến tới', 'Thông báo']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument()
   })
 })
+
+describe('AppShell library list', () => {
+  beforeEach(() => { resetCsrfToken(); vi.unstubAllGlobals(); window.history.pushState(null, '', '/') })
+
+  it('Library_Guest_ShowsPrompt_NoLibraryRequest', async () => {
+    const { fn } = mockFetch({ 'GET /api/auth/me': () => json(401) })
+    renderWithProviders(<AppShell><h1>Trang</h1></AppShell>)
+    expect(await screen.findByText(/để xem thư viện của bạn/)).toBeInTheDocument()
+    expect(fn.mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith('/api/me'))).toHaveLength(0)
+  })
+
+  it('Library_SignedIn_ShowsRowsAndFiltersByChip', async () => {
+    mockFetch({
+      'GET /api/auth/me': () => json(200, me),
+      'GET /api/me/playlists': () => json(200, [{ id: 'p1', name: 'Chill', trackCount: 3, createdAt: '2026-01-01T00:00:00Z' }]),
+      'GET /api/me/follows': () => json(200, [{ id: 'ar1', name: 'Mỹ Tâm', imageKey: null }]),
+      'GET /api/me/saved-albums': () => json(200, [{ id: 'al1', title: 'Hồng Nhan', coverKey: null, artistName: 'Mỹ Tâm' }]),
+    })
+    renderWithProviders(<AppShell><h1>Trang</h1></AppShell>)
+    const list = await screen.findByRole('list', { name: 'Danh sách thư viện' })
+    expect(await within(list).findByRole('link', { name: /Chill/ })).toHaveAttribute('href', '/playlists/p1')
+    expect(await within(list).findByRole('link', { name: /^Mỹ Tâm/ })).toHaveAttribute('href', '/artists/ar1')
+    expect(await within(list).findByRole('link', { name: /Hồng Nhan/ })).toHaveAttribute('href', '/albums/al1')
+    await userEvent.click(screen.getByRole('button', { name: 'Album' }))
+    expect(within(list).queryByRole('link', { name: /Chill/ })).not.toBeInTheDocument()
+    expect(within(list).getByRole('link', { name: /Hồng Nhan/ })).toBeInTheDocument()
+  })
+})

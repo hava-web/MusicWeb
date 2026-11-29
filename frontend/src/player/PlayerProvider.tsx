@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider'
-import { MAX_QUEUE, PREVIEW_SECONDS, PlayerContext, type PlayableTrack, type PlayerApi } from './PlayerContext'
+import { apiFetch } from '../auth/api'
+import { MAX_QUEUE, PLAY_REPORT_SECONDS, PREVIEW_SECONDS, PlayerContext, type PlayableTrack, type PlayerApi, type RepeatMode } from './PlayerContext'
 
 type Queue = { items: PlayableTrack[]; index: number }
 const EMPTY_QUEUE: Queue = { items: [], index: -1 }
@@ -22,6 +23,15 @@ const streamUrl = (id: string, epoch: number) =>
 function findAvailable(items: PlayableTrack[], from: number, step: 1 | -1): number {
   for (let i = from; i >= 0 && i < items.length; i += step) if (items[i].isAvailable) return i
   return -1
+}
+
+function shuffled<T>(list: T[]): T[] {
+  const a = [...list]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
 }
 
 const wideScreen = () => typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1280px)').matches
@@ -47,8 +57,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [volume, setVolumeState] = useState(1)
   const [previewLimitReached, setPreviewLimit] = useState(false)
   const [queueOpen, setQueueOpen] = useState(false)
+  const [shuffle, setShuffle] = useState(false)
+  const [repeat, setRepeat] = useState<RepeatMode>('off')
 
   const guestRef = useRef(isGuest)
+  const repeatRef = useRef<RepeatMode>('off')
+  const shuffleRef = useRef(false)
+  const reported = useRef(false) // the loaded play has been reported to the server
   const loadedId = useRef<string | null>(null) // track whose stream is in the audio element
   const playing = useRef(false)
   const played = useRef(0) // seconds actually played of the loaded track
@@ -68,6 +83,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (!a || !track.isAvailable) return
       loadedId.current = track.id
       played.current = 0
+      reported.current = false
       lastTime.current = null
       a.src = streamUrl(track.id, authEpoch.current)
       try { a.currentTime = 0 } catch { /* not seekable yet: a new src starts at 0 anyway */ }
@@ -152,6 +168,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const { items, index } = queueRef.current
         const i = findAvailable(items, index + 1, 1)
         if (i >= 0) goTo(items, i)
+        else if (repeatRef.current === 'all' && findAvailable(items, 0, 1) >= 0) goTo(items, findAvailable(items, 0, 1))
         else audio()?.pause()
       },
       previous() {
@@ -196,10 +213,30 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const { items, index } = queueRef.current
         commit({ items: items.slice(0, index + 1), index })
       },
+      toggleShuffle() {
+        const on = !shuffleRef.current
+        shuffleRef.current = on
+        setShuffle(on)
+        if (!on) return
+        const { items, index } = queueRef.current
+        commit({ items: [...items.slice(0, index + 1), ...shuffled(items.slice(index + 1))], index })
+      },
+      cycleRepeat() {
+        const next: RepeatMode = repeatRef.current === 'off' ? 'all' : repeatRef.current === 'all' ? 'one' : 'off'
+        repeatRef.current = next
+        setRepeat(next)
+      },
       dismissPreviewLimit() { setPreviewLimit(false) },
       toggleQueue() { setQueueOpen((v) => !v) },
     }
-    return { api, stopAtLimit, resetForAuthChange }
+    /** Report a play once. Errors are ignored: the count is best effort and has no user-visible copy. */
+    const reportPlay = () => {
+      const id = loadedId.current
+      if (!id || reported.current) return
+      reported.current = true
+      void apiFetch(`/api/tracks/${encodeURIComponent(id)}/plays`, { method: 'POST', ignore401: true }).catch(() => undefined)
+    }
+    return { api, stopAtLimit, resetForAuthChange, reportPlay, restart: start }
   }, [])
 
   // Sign-in or sign-out: pause and drop the src so no Range request splices two identities' streams.
@@ -233,6 +270,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
       lastTime.current = t
       if (guestRef.current && played.current >= PREVIEW_SECONDS) actions.stopAtLimit()
+      else if (!guestRef.current && played.current >= PLAY_REPORT_SECONDS) actions.reportPlay()
     }
     const onEnded = () => {
       onPause()
@@ -240,6 +278,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const current = items[index]
       // A guest reaching the end of a longer track has reached the end of its 30-second preview file.
       if (guestRef.current && current && (current.durationMs ?? 0) > PREVIEW_SECONDS * 1000) actions.stopAtLimit()
+      else if (repeatRef.current === 'one' && current && current.isAvailable) actions.restart(current)
       else actions.api.next()
     }
     const onDuration = () => { if (Number.isFinite(a.duration) && a.duration > 0) setDuration(a.duration) }
@@ -257,9 +296,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       ...actions.api,
       current: items[index] ?? null,
       queue: items.slice(index + 1),
-      isPlaying, position, duration, volume, previewLimitReached, queueOpen,
+      isPlaying, position, duration, volume, previewLimitReached, queueOpen, shuffle, repeat,
     }),
-    [actions, items, index, isPlaying, position, duration, volume, previewLimitReached, queueOpen],
+    [actions, items, index, isPlaying, position, duration, volume, previewLimitReached, queueOpen, shuffle, repeat],
   )
 
   return (

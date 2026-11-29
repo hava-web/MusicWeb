@@ -63,7 +63,7 @@ export function ArtistPage({ id }: { id: string }) {
         <section><h2>Phổ biến</h2>
           <ol className="plain">
             {visible.map((t, i) => (
-              <TrackRow key={t.id} index={i} track={playable[i]} showCover coverUrl={t.coverUrl} plays={t.playsCount}
+              <TrackRow key={t.id} index={i} track={playable[i]} showCover coverUrl={t.coverUrl} plays={t.playsCount} queueable
                 onPlay={() => player.playAlbum(playable, i)} />
             ))}
           </ol>

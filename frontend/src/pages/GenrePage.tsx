@@ -32,7 +32,7 @@ export function GenrePage({ id }: { id: string }) {
       {items.length === 0 ? <p>Chưa có bài hát nào trong thể loại này.</p> : (
         <ul className="plain" aria-label="Bài hát trong thể loại">
           {items.map((t, i) => (
-            <TrackRow key={t.id} index={i} track={toPlayable(t)} showCover coverUrl={t.coverUrl} albumTitle={t.albumTitle}
+            <TrackRow key={t.id} index={i} track={toPlayable(t)} showCover coverUrl={t.coverUrl} albumTitle={t.albumTitle} queueable
               onPlay={() => player.playTrack(toPlayable(t))} />
           ))}
         </ul>
