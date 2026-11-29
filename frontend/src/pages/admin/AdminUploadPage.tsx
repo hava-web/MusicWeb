@@ -1,53 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { fetchSearch } from '../../api/catalog'
+import { Chips, EntityPicker, GenreChips, type Option } from './AdminCommon'
 import {
   AUDIO_EXTENSIONS, COVER_EXTENSIONS, ERR_BAD, MAX_AUDIO_BYTES, MAX_COVER_BYTES, hasExtension, uploadTrack,
 } from './upload'
-
-type Option = { id: string; name: string }
-
-/** Search-and-pick over /api/search; there is no list endpoint for albums or artists. */
-function Picker({ label, noun, kind, selected, multiple, onChange }: {
-  label: string; noun: string; kind: 'albums' | 'artists'; selected: Option[]; multiple: boolean
-  onChange: (next: Option[]) => void
-}) {
-  const [q, setQ] = useState('')
-  const term = q.trim()
-  const { data } = useQuery({ queryKey: ['admin-pick', term], queryFn: () => fetchSearch(term), enabled: term.length > 0 })
-  const options: Option[] = !data ? [] : kind === 'albums'
-    ? data.albums.map((a) => ({ id: a.id, name: a.title }))
-    : data.artists.map((a) => ({ id: a.id, name: a.name }))
-  const pick = (o: Option) => {
-    onChange(multiple ? (selected.some((s) => s.id === o.id) ? selected : [...selected, o]) : [o])
-    setQ('')
-  }
-  return (
-    <div className="field">
-      <label className="field">{label}
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} />
-      </label>
-      {options.length > 0 && (
-        <ul className="plain">
-          {options.map((o) => (
-            <li key={o.id}>
-              <button type="button" className="btn btn--ghost btn--sm" aria-label={`Chọn ${noun} ${o.name}`} onClick={() => pick(o)}>{o.name}</button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <ul className="plain">
-        {selected.map((s) => (
-          <li key={s.id}>
-            {s.name}{' '}
-            <button type="button" className="btn btn--ghost btn--sm" aria-label={`Bỏ ${noun} ${s.name}`}
-              onClick={() => onChange(selected.filter((x) => x.id !== s.id))}>Bỏ</button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
 
 export function AdminUploadPage() {
   const [title, setTitle] = useState('')
@@ -55,7 +10,7 @@ export function AdminUploadPage() {
   const [cover, setCover] = useState<File | null>(null)
   const [album, setAlbum] = useState<Option[]>([])
   const [artists, setArtists] = useState<Option[]>([])
-  const [genres, setGenres] = useState('')
+  const [genreIds, setGenreIds] = useState<string[]>([])
   const [trackNumber, setTrackNumber] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<{ id: string; title: string } | null>(null)
@@ -73,10 +28,9 @@ export function AdminUploadPage() {
       if (!hasExtension(cover.name, COVER_EXTENSIONS)) return 'Ảnh bìa phải là JPEG hoặc PNG.'
       if (cover.size > MAX_COVER_BYTES) return 'Ảnh bìa vượt quá 5 MB.'
     }
-    if (album.length === 0 || artists.length === 0 || genreIds().length === 0) return ERR_BAD
+    if (album.length === 0 || artists.length === 0 || genreIds.length === 0) return ERR_BAD
     return null
   }
-  const genreIds = () => genres.split(',').map((g) => g.trim()).filter(Boolean)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -89,13 +43,13 @@ export function AdminUploadPage() {
     setError(null)
     const result = await uploadTrack({
       file: file!, cover, title: title.trim(), albumId: album[0].id,
-      artistIds: artists.map((a) => a.id), genreIds: genreIds(), trackNumber,
+      artistIds: artists.map((a) => a.id), genreIds, trackNumber,
     })
     inFlight.current = false
     setBusy(false)
     if (!result.ok) { setError(result.message); return }
     setDone({ id: result.id, title: result.title })
-    setTitle(''); setFile(null); setCover(null); setAlbum([]); setArtists([]); setGenres(''); setTrackNumber('')
+    setTitle(''); setFile(null); setCover(null); setAlbum([]); setArtists([]); setGenreIds([]); setTrackNumber('')
     setFormKey((k) => k + 1)
   }
 
@@ -115,11 +69,17 @@ export function AdminUploadPage() {
         <label className="field">Ảnh bìa
           <input type="file" accept=".jpg,.jpeg,.png" onChange={(e) => setCover(e.target.files?.[0] ?? null)} />
         </label>
-        <Picker label="Tìm album" noun="album" kind="albums" multiple={false} selected={album} onChange={setAlbum} />
-        <Picker label="Tìm nghệ sĩ" noun="nghệ sĩ" kind="artists" multiple selected={artists} onChange={setArtists} />
-        <label className="field">Mã thể loại
-          <input type="text" value={genres} onChange={(e) => setGenres(e.target.value)} placeholder="Các mã cách nhau bằng dấu phẩy" />
-        </label>
+        <div className="field">
+          <EntityPicker label="Tìm album" noun="album" kind="albums" onPick={(o) => setAlbum([o])} />
+          <Chips noun="album" items={album} onRemove={() => setAlbum([])} />
+        </div>
+        <div className="field">
+          <EntityPicker label="Tìm nghệ sĩ" noun="nghệ sĩ" kind="artists"
+            onPick={(o) => setArtists(artists.some((a) => a.id === o.id) ? artists : [...artists, o])} />
+          <Chips noun="nghệ sĩ" items={artists} onRemove={(id) => setArtists(artists.filter((a) => a.id !== id))} />
+        </div>
+        <GenreChips selected={genreIds}
+          onToggle={(id) => setGenreIds(genreIds.includes(id) ? genreIds.filter((g) => g !== id) : [...genreIds, id])} />
         <label className="field">Số thứ tự
           <input type="number" min={1} max={9999} value={trackNumber} onChange={(e) => setTrackNumber(e.target.value)} />
         </label>

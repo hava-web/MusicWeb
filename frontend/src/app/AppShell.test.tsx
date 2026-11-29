@@ -56,6 +56,11 @@ describe('AppShell', () => {
     expect(screen.queryByRole('link', { name: 'Studio Panel' })).not.toBeInTheDocument()
   })
 
+  it('AppShell_Admin_StudioPanelLinksToAdminArtists', async () => {
+    setup({ ...me, role: 'Admin' })
+    expect(await screen.findByRole('link', { name: 'Studio Panel' })).toHaveAttribute('href', '/admin/artists')
+  })
+
   it('AppShell_TopBarSearch_NavigatesToSearchPageWithQuery', async () => {
     setup(null)
     const box = screen.getByRole('searchbox', { name: 'Tìm kiếm' })

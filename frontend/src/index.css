@@ -280,3 +280,45 @@ a { color: var(--primary); }
 .now__titles { display: flex; flex-direction: column; min-width: 0; }
 .now__about { display: flex; flex-direction: column; gap: var(--gutter-sm); }
 .track__actions { display: inline-flex; align-items: center; gap: var(--gutter-xs); }
+
+/* Admin */
+.admin { display: flex; flex-direction: column; gap: var(--gutter-md); min-width: 0; }
+.admin-nav { display: flex; flex-wrap: wrap; gap: var(--gutter-sm); }
+.admin-nav__link { text-decoration: none; display: inline-flex; align-items: center; }
+.admin-nav__link[aria-current='page'] { background: var(--primary-container); color: var(--on-primary-container); }
+.admin-page { display: flex; flex-direction: column; gap: var(--gutter-md); min-width: 0; }
+.admin-page h2 { font: 700 18px/24px var(--font-display); }
+.admin-page h3 { margin: 0; font: 700 16px/22px var(--font-body); }
+.admin-form { display: flex; flex-direction: column; gap: var(--gutter-md); max-width: 560px; min-width: 0; }
+.admin-form > .btn { align-self: flex-start; }
+.admin-editor, .admin-page > .admin-form { background: var(--surface-container); border-radius: var(--radius-lg); padding: var(--gutter-md); }
+.admin-editor { display: flex; flex-direction: column; gap: var(--gutter-md); min-width: 0; }
+.admin-search { max-width: 360px; }
+.field textarea, .field select {
+  font: 400 14px/20px var(--font-body); padding: 10px var(--gutter-md); border-radius: var(--radius);
+  border: 1px solid var(--outline); background: var(--surface-container-lowest); color: var(--on-surface); width: 100%;
+}
+.field textarea { resize: vertical; }
+.admin-check { display: flex; align-items: center; gap: var(--gutter-sm); font-weight: 600; cursor: pointer; }
+.admin-check input { width: 18px; height: 18px; accent-color: var(--primary); }
+.admin-fieldset { border: 1px solid var(--outline-variant); border-radius: var(--radius); padding: var(--gutter-sm) var(--gutter-md) var(--gutter-md); margin: 0; min-width: 0; }
+.admin-fieldset legend { padding: 0 var(--gutter-xs); font: 600 12px/16px var(--font-body); color: var(--on-surface-variant); }
+.admin-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--outline-variant); border-radius: var(--radius); }
+.admin-table { width: 100%; min-width: 640px; border-collapse: collapse; }
+.admin-table th { text-align: left; padding: var(--gutter-sm); color: var(--on-surface-variant); font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--outline-variant); white-space: nowrap; }
+.admin-table td { padding: var(--gutter-sm); vertical-align: middle; border-bottom: 1px solid var(--outline-variant); overflow-wrap: anywhere; }
+.admin-table tbody tr:last-child td { border-bottom: 0; }
+.admin-table tbody tr:hover { background: var(--surface-container-high); }
+.admin-actions { display: flex; flex-wrap: wrap; gap: var(--gutter-xs); }
+.admin-pager { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gutter-sm); color: var(--on-surface-variant); font-size: 13px; }
+.admin-options { display: flex; flex-wrap: wrap; gap: var(--gutter-xs); }
+.admin-chip { display: inline-flex; align-items: center; gap: var(--gutter-xs); cursor: default; }
+.admin-chip__x { border: 0; background: none; color: inherit; font: inherit; padding: 0 var(--gutter-xs); cursor: pointer; border-radius: var(--radius-full); }
+.admin-chip__x:hover { background: var(--surface-container-highest); }
+.admin-upload { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gutter-sm); max-width: 560px; }
+.admin-upload .field { width: 100%; }
+.admin-items { display: flex; flex-direction: column; gap: var(--gutter-xs); }
+.admin-item { display: flex; align-items: center; justify-content: space-between; gap: var(--gutter-sm); padding: var(--gutter-xs) var(--gutter-sm); border-radius: var(--radius); background: var(--surface-container-high); min-width: 0; }
+.admin-item__text { min-width: 0; overflow-wrap: anywhere; }
+.admin-item__type { color: var(--on-surface-variant); font-size: 12px; font-weight: 600; }
+.admin-item .admin-actions { flex: none; }

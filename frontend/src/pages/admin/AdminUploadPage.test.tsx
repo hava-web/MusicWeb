@@ -17,11 +17,15 @@ beforeEach(() => { resetCsrfToken(); vi.unstubAllGlobals(); window.history.repla
 const routes = (upload?: () => Response) => ({
   'GET /api/auth/me': () => json(200, admin),
   'GET /api/auth/csrf': () => json(200, { token: 'x' }),
-  'GET /api/search?q=a': () => json(200, {
-    tracks: [],
-    albums: [{ id: ALBUM, title: 'Album A', artistId: ARTIST, artistName: 'Nghệ sĩ A', releaseYear: null, coverKey: null }],
-    artists: [{ id: ARTIST, name: 'Nghệ sĩ A', imageKey: null }],
-  }),
+  'GET /api/admin/albums?page=1&pageSize=20&q=a': () => json(200, { page: 1, pageSize: 20, total: 1, items: [
+    { id: ALBUM, title: 'Album A', artistId: ARTIST, artistName: 'Nghệ sĩ A', releaseYear: null, isHidden: false, hasCover: false, trackCount: 0 },
+  ] }),
+  'GET /api/admin/artists?page=1&pageSize=20&q=a': () => json(200, { page: 1, pageSize: 20, total: 1, items: [
+    { id: ARTIST, name: 'Nghệ sĩ A', bio: null, isVerified: false, isHidden: false, hasImage: false, trackCount: 0, albumCount: 0 },
+  ] }),
+  'GET /api/admin/genres?page=1&pageSize=200': () => json(200, { page: 1, pageSize: 200, total: 1, items: [
+    { id: GENRE, name: 'Rock', hasImage: false, trackCount: 0 },
+  ] }),
   ...(upload ? { 'POST /api/admin/tracks': upload } : {}),
 })
 
@@ -31,10 +35,10 @@ async function fill(file: File) {
   await userEvent.type(screen.getByLabelText('Tên bài hát'), '  Bài mới ')
   await userEvent.upload(screen.getByLabelText('Tệp âm thanh'), file)
   await userEvent.type(screen.getByLabelText('Tìm album'), 'a')
-  await userEvent.click(await screen.findByRole('button', { name: 'Chọn album Album A' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Chọn album Album A · Nghệ sĩ A' }))
   await userEvent.type(screen.getByLabelText('Tìm nghệ sĩ'), 'a')
   await userEvent.click(await screen.findByRole('button', { name: 'Chọn nghệ sĩ Nghệ sĩ A' }))
-  await userEvent.type(screen.getByLabelText('Mã thể loại'), GENRE)
+  await userEvent.click(await screen.findByRole('button', { name: 'Rock' }))
 }
 
 describe('AdminRoute', () => {

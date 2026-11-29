@@ -89,7 +89,7 @@ export function AppShell({ children, rightPanel, player }: Props) {
             />
           </form>
           <div className="topbar__actions">
-            {isAdmin && <Link className="btn btn--ghost btn--sm" href="/admin/upload"><Icon name="studio" size={16} /> Studio Panel</Link>}
+            {isAdmin && <Link className="btn btn--ghost btn--sm" href="/admin/artists"><Icon name="studio" size={16} /> Studio Panel</Link>}
             <button className="icon-btn" aria-label={light ? 'Giao diện tối' : 'Giao diện sáng'} onClick={toggleTheme}><Icon name="theme" /></button>
             <button className="icon-btn" aria-label="Thông báo"><Icon name="bell" /></button>
             {signedIn ? (

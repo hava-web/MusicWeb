@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './auth/AuthProvider'
 import { AppShell } from './app/AppShell'
@@ -18,10 +19,26 @@ import { LikedSongsPage } from './pages/LikedSongsPage'
 import { PlaylistPage } from './pages/PlaylistPage'
 import { AdminRoute } from './pages/admin/AdminRoute'
 import { AdminUploadPage } from './pages/admin/AdminUploadPage'
+import { AdminLayout } from './pages/admin/AdminCommon'
+import { AdminArtistsPage } from './pages/admin/AdminArtistsPage'
+import { AdminAlbumsPage } from './pages/admin/AdminAlbumsPage'
+import { AdminGenresPage } from './pages/admin/AdminGenresPage'
+import { AdminTracksPage } from './pages/admin/AdminTracksPage'
+import { AdminShelvesPage } from './pages/admin/AdminShelvesPage'
 import { PlayerProvider } from './player/PlayerProvider'
 import { PlayerBar } from './player/PlayerBar'
 import { NowPlayingPanel } from './player/NowPlayingPanel'
 import { PreviewLimitModal } from './player/PreviewLimitModal'
+
+const ADMIN_PAGES: Record<string, ComponentType> = {
+  '/admin': AdminArtistsPage,
+  '/admin/artists': AdminArtistsPage,
+  '/admin/albums': AdminAlbumsPage,
+  '/admin/genres': AdminGenresPage,
+  '/admin/tracks': AdminTracksPage,
+  '/admin/shelves': AdminShelvesPage,
+  '/admin/upload': AdminUploadPage,
+}
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } })
 
@@ -34,6 +51,8 @@ function Routes() {
   if (genre) return <GenrePage id={genre[1]} />
   const playlist = /^\/playlists\/([^/]+)$/.exec(path)
   if (playlist) return <PlaylistPage id={playlist[1]} />
+  const AdminPage = ADMIN_PAGES[path]
+  if (AdminPage) return <AdminRoute key={path}><AdminLayout><AdminPage /></AdminLayout></AdminRoute>
   switch (path) {
     case '/library': return <LibraryPage />
     case '/liked': return <LikedSongsPage />
@@ -42,7 +61,6 @@ function Routes() {
     case '/verify-email': return <VerifyEmailPage />
     case '/forgot-password': return <ForgotPasswordPage />
     case '/reset-password': return <ResetPasswordPage />
-    case '/admin/upload': return <AdminRoute><AdminUploadPage /></AdminRoute>
     case '/search': return <SearchPage key={search} />
     default: return <HomePage />
   }
