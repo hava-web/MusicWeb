@@ -272,6 +272,9 @@ public class AdminCatalogTests(AdminCatalogApiFactory factory) : IClassFixture<A
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("bad\u0001name")]
+    [InlineData("zero\u200Bwidth")]
+    [InlineData("rtl\u202Eoverride")]
+    [InlineData("bom\uFEFF")]
     public async Task Artist_invalid_name_is_400(string name)
     {
         var res = await AdminSendAsync(HttpMethod.Post, "/api/admin/artists", new { name });
@@ -522,6 +525,8 @@ public class AdminCatalogTests(AdminCatalogApiFactory factory) : IClassFixture<A
     [InlineData("tab\tname")]
     [InlineData("nul\u0000")]
     [InlineData("del\u007f")]
+    [InlineData("zero\u200Bwidth")]
+    [InlineData("rtl\u202E")]
     [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")] // 51
     public async Task Genre_invalid_name_is_400(string name)
     {
@@ -635,6 +640,84 @@ public class AdminCatalogTests(AdminCatalogApiFactory factory) : IClassFixture<A
 
         await using var db = factory.CreateDbContext();
         Assert.Equal([primary], await db.TrackArtists.Where(x => x.TrackId == trackId).Select(x => x.ArtistId).ToListAsync());
+    }
+
+    [Theory]
+    [InlineData("plain", "plain")]
+    [InlineData("zero\u200Bwidth", null)]
+    [InlineData("rtl\u202E", null)]
+    [InlineData("soft\u00ADhyphen", null)]
+    [InlineData("bell\u0007", null)]
+    [InlineData("  Tiếng Việt  ", "Tiếng Việt")]
+    public void CleanName_rejects_control_and_format_characters(string raw, string? expected) =>
+        Assert.Equal(expected, MusicWeb.Api.Admin.AdminHttp.CleanName(raw, 100));
+
+    [Fact]
+    public void Genre_name_comparison_key_is_culture_invariant()
+    {
+        var saved = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+            // Under tr-TR, "I".ToLower() is dotless "ı", which would not match PostgreSQL lower().
+            Assert.Equal("indie", MusicWeb.Api.Admin.AdminGenreTrackEndpoints.NameKey("INDIE"));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = saved; }
+    }
+
+    /// <summary>
+    /// Holds an uncommitted insert of the same join row in another transaction, lets the PATCH block on
+    /// the primary key, then commits so the PATCH's insert fails with 23505. The API must answer 409.
+    /// </summary>
+    private async Task AssertConcurrentDuplicateJoinIs409(Guid trackId, string insertSql, object patchBody)
+    {
+        await using var other = factory.CreateDbContext();
+        await using var tx = await other.Database.BeginTransactionAsync();
+        await other.Database.ExecuteSqlRawAsync(insertSql);
+
+        var patch = AdminSendAsync(HttpMethod.Patch, $"/api/admin/tracks/{trackId}", patchBody);
+
+        await using (var probe = factory.CreateDbContext())
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(20);
+            while (true)
+            {
+                Assert.False(patch.IsCompleted, "PATCH finished without waiting on the concurrent insert");
+                var waiting = await probe.Database.SqlQueryRaw<int>(
+                    "SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%INSERT INTO track_%'")
+                    .SingleAsync();
+                if (waiting > 0) break;
+                Assert.True(DateTime.UtcNow < deadline, "PATCH never blocked on the join-table insert");
+                await Task.Delay(50);
+            }
+        }
+        await tx.CommitAsync();
+
+        var res = await patch;
+        var text = await res.Content.ReadAsStringAsync();
+        Assert.True(res.StatusCode == HttpStatusCode.Conflict, $"expected 409, got {res.StatusCode}: {text}");
+    }
+
+    [Fact]
+    public async Task Track_patch_concurrent_duplicate_artist_is_409()
+    {
+        var primary = await SeedArtistAsync();
+        var featured = await SeedArtistAsync();
+        var trackId = await SeedTrackAsync(await SeedAlbumAsync(primary), primary);
+        await AssertConcurrentDuplicateJoinIs409(trackId,
+            $"INSERT INTO track_artists (track_id, artist_id) VALUES ('{trackId}', '{featured}')",
+            new { artistIds = new[] { primary, featured } });
+    }
+
+    [Fact]
+    public async Task Track_patch_concurrent_duplicate_genre_is_409()
+    {
+        var primary = await SeedArtistAsync();
+        var genre = await SeedGenreAsync();
+        var trackId = await SeedTrackAsync(await SeedAlbumAsync(primary), primary);
+        await AssertConcurrentDuplicateJoinIs409(trackId,
+            $"INSERT INTO track_genres (track_id, genre_id) VALUES ('{trackId}', '{genre}')",
+            new { genreIds = new[] { genre } });
     }
 
     // ---------- shelves ----------

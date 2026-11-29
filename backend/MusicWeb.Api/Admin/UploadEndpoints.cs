@@ -19,9 +19,12 @@ namespace MusicWeb.Api.Admin;
 ///
 /// Order: the multipart body is read into memory with hard caps (nothing touches the disk), the audio
 /// and cover are validated, the album / artist / genre ids are checked, and only then is the audio
-/// written to a private temp directory under a GUID name for ffprobe and FFmpeg. The full file, the
-/// preview and the cover are then saved under keys built from the new track id; if anything fails after
-/// the first save, every saved key is deleted. The client's file name is used only for its extension.
+/// written to a private temp directory under a GUID name for ffprobe and FFmpeg. The full file and the
+/// preview are then saved under keys built from the new track id. The cover (B3) is the album's image:
+/// it is stored through <see cref="IImageStore"/> as <c>image/album/{albumId}.{ext}</c> and recorded in
+/// <c>albums.cover_key</c>, but only when the album has no cover yet; an album that already has one keeps
+/// it and the uploaded cover is not written. If anything fails after the first save, every file written
+/// by this request is deleted. The client's file name is used only for its extension.
 /// </summary>
 public static class UploadEndpoints
 {
@@ -54,7 +57,7 @@ public static class UploadEndpoints
     private static IResult Error(int status, string message) => Results.Json(new MessageResponse(message), statusCode: status);
 
     private static async Task<IResult> UploadTrackAsync(
-        HttpContext http, AppDbContext db, IMediaStorage storage, PreviewCutter cutter, TimeProvider clock,
+        HttpContext http, AppDbContext db, IMediaStorage storage, IImageStore images, PreviewCutter cutter, TimeProvider clock,
         ILoggerFactory loggers, CancellationToken ct)
     {
         var log = loggers.CreateLogger(typeof(UploadEndpoints));
@@ -74,12 +77,10 @@ public static class UploadEndpoints
         if (!audioCheck.IsValid) return Error(audioCheck.StatusCode, audioCheck.Error!);
         var format = audioCheck.Format!.Value;
 
-        string? coverExt = null;
         if (form.Cover is not null)
         {
-            var (coverCheck, imageExt) = CoverImageValidator.Validate(form.Cover, form.CoverName ?? "");
+            var (coverCheck, _) = CoverImageValidator.Validate(form.Cover, form.CoverName ?? "");
             if (!coverCheck.IsValid) return Error(coverCheck.StatusCode, coverCheck.Error!);
-            coverExt = imageExt;
         }
 
         // 2. Metadata.
@@ -112,7 +113,6 @@ public static class UploadEndpoints
         var ext = AudioValidator.Extension(format);
         var fullKey = $"full/{trackId}.{ext}";
         var previewKey = $"preview/{trackId}.m4a";
-        var coverKey = coverExt is null ? null : $"cover/{trackId}.{coverExt}";
         var work = Directory.CreateTempSubdirectory("musicweb-upload-");
         var saved = new List<string>();
         try
@@ -134,8 +134,14 @@ public static class UploadEndpoints
             await SaveTrackedAsync(storage, saved, fullKey, form.Audio, ct);
             await using (var preview = File.OpenRead(previewPath))
                 await SaveTrackedAsync(storage, saved, previewKey, preview, ct);
-            if (coverKey is not null)
-                await SaveTrackedAsync(storage, saved, coverKey, new MemoryStream(form.Cover!, writable: false), ct);
+            if (form.Cover is not null && album.CoverKey is null)
+            {
+                var image = await images.SaveAsync(ImageKinds.Name(ImageKind.Album), album.Id,
+                    new MemoryStream(form.Cover, writable: false), form.Cover.Length, ct);
+                if (!image.IsSuccess) return Error(image.StatusCode, image.Error!);
+                saved.Add(image.Key!);
+                album.CoverKey = image.Key;
+            }
 
             // 5. Database.
             var primaryArtist = artists[artistIds[0]];
@@ -148,14 +154,13 @@ public static class UploadEndpoints
             db.Tracks.Add(track);
             db.TrackArtists.AddRange(artistIds.Select(id => new TrackArtist { TrackId = trackId, ArtistId = id }));
             db.TrackGenres.AddRange(genreIds.Select(id => new TrackGenre { TrackId = trackId, GenreId = id }));
-            if (coverKey is not null) album.CoverKey = coverKey;
             // Not cancellable: a client disconnect mid-commit must not leave a committed track whose files
             // the finally block then deletes. A genuine failure still throws and the files are removed.
             await db.SaveChangesAsync(CancellationToken.None);
             saved.Clear(); // committed: keep the files
 
             var dto = new TrackDto(track.Id, track.Title, primaryArtist.Id, primaryArtist.Name, album.Id, album.Title,
-                album.CoverKey, track.DurationMs, track.PlaysCount);
+                ImageUrls.For(ImageKind.Album, album.Id, album.CoverKey), track.DurationMs, track.PlaysCount);
             return Results.Created($"/api/tracks/{track.Id}", dto);
         }
         finally

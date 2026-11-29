@@ -17,6 +17,7 @@ public static class AdminGenreTrackEndpoints
     public const int MaxGenreNameLength = 50;
     public const string GenreNameMessage = "Tên thể loại phải dài 1–50 ký tự và không chứa ký tự điều khiển.";
     public const string GenreDuplicateMessage = "Tên thể loại đã tồn tại.";
+    public const string TrackConcurrentEditMessage = "Bài hát vừa được sửa đồng thời, vui lòng thử lại.";
 
     public static RouteGroupBuilder MapAdminGenresAndTracks(this RouteGroupBuilder admin)
     {
@@ -39,9 +40,12 @@ public static class AdminGenreTrackEndpoints
     private static Task<AdminGenreDto> LoadGenreAsync(AppDbContext db, Guid id, CancellationToken ct) =>
         db.Genres.AsNoTracking().Where(g => g.Id == id).Select(GenreDto(db)).SingleAsync(ct);
 
+    /// <summary>Case-insensitive comparison key, independent of the server culture (matches PostgreSQL lower()).</summary>
+    public static string NameKey(string name) => name.ToLowerInvariant();
+
     private static Task<bool> NameTakenAsync(AppDbContext db, string name, Guid? except, CancellationToken ct)
     {
-        var lower = name.ToLower();
+        var lower = NameKey(name);
         return db.Genres.AnyAsync(g => g.Name.ToLower() == lower && g.Id != except, ct);
     }
 
@@ -199,8 +203,13 @@ public static class AdminGenreTrackEndpoints
             db.TrackGenres.AddRange(ids.Where(g => existing.All(x => x.GenreId != g)).Select(g => new TrackGenre { TrackId = id, GenreId = g }));
         }
 
-        // One SaveChanges: all field and join-row changes commit together or not at all.
-        await db.SaveChangesAsync(ct);
+        // One SaveChanges: all field and join-row changes commit together or not at all. A concurrent
+        // PATCH that inserted the same join row first makes this insert hit the primary key (23505).
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException e) when (IsUniqueViolation(e))
+        {
+            return Error(StatusCodes.Status409Conflict, TrackConcurrentEditMessage);
+        }
         return Results.Ok(await db.Tracks.AsNoTracking().Where(t => t.Id == id).Select(TrackDto(db)).SingleAsync(ct));
     }
 }

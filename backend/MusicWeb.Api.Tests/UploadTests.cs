@@ -330,7 +330,7 @@ public class UploadTests(UploadApiFactory factory) : IClassFixture<UploadApiFact
     }
 
     [Fact]
-    public async Task Upload_WithPngCover_SetsAlbumCover()
+    public async Task Upload_WithPngCover_StoresAlbumImage_ThroughImageStore()
     {
         var cat = await SeedCatalogAsync();
         var c = await AdminClientAsync();
@@ -339,11 +339,56 @@ public class UploadTests(UploadApiFactory factory) : IClassFixture<UploadApiFact
         var res = await PostAsync(c, Form(cat, Fixture("sample-40s.mp3"), "a.mp3", "Covered", cover: (png, "front.png")));
 
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
-        var id = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var text = await res.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("coverKey", text, StringComparison.OrdinalIgnoreCase);
+        var json = JsonDocument.Parse(text).RootElement;
+        var id = json.GetProperty("id").GetGuid();
+        Assert.Equal($"/api/images/album/{cat.AlbumId}", json.GetProperty("coverUrl").GetString());
+
         await using var db = factory.CreateDbContext();
         var album = await db.Albums.SingleAsync(a => a.Id == cat.AlbumId);
-        Assert.Equal($"cover/{id}.png", album.CoverKey);
-        Assert.Equal(png, await File.ReadAllBytesAsync(Path.Combine(factory.MediaRoot, "cover", $"{id}.png")));
+        Assert.Equal($"image/album/{cat.AlbumId}.png", album.CoverKey);
+        Assert.Equal(png, await File.ReadAllBytesAsync(Path.Combine(factory.MediaRoot, "image", "album", $"{cat.AlbumId}.png")));
+        // The old per-track cover path is gone.
+        Assert.False(File.Exists(Path.Combine(factory.MediaRoot, "cover", $"{id}.png")));
+        Assert.DoesNotContain(MediaFiles(), f => f.Contains($"{Path.DirectorySeparatorChar}cover{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+
+        var served = await factory.NewClient().GetAsync($"/api/images/album/{cat.AlbumId}");
+        Assert.Equal(HttpStatusCode.OK, served.StatusCode);
+        Assert.Equal(png, await served.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
+    public async Task Upload_WithCover_ToAlbumThatHasCover_KeepsExistingCover()
+    {
+        var cat = await SeedCatalogAsync();
+        var c = await AdminClientAsync();
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 9, 9, 9];
+        byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0x00, 0xFF, 0xD9];
+
+        Assert.Equal(HttpStatusCode.Created,
+            (await PostAsync(c, Form(cat, Fixture("sample-40s.mp3"), "a.mp3", "First", cover: (png, "a.png")))).StatusCode);
+        var res = await PostAsync(c, Form(cat, Fixture("sample-40s.mp3"), "b.mp3", "Second", cover: (jpeg, "b.jpg")));
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        Assert.Equal($"/api/images/album/{cat.AlbumId}",
+            (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("coverUrl").GetString());
+
+        await using var db = factory.CreateDbContext();
+        Assert.Equal($"image/album/{cat.AlbumId}.png", (await db.Albums.SingleAsync(a => a.Id == cat.AlbumId)).CoverKey);
+        Assert.Equal(png, await File.ReadAllBytesAsync(Path.Combine(factory.MediaRoot, "image", "album", $"{cat.AlbumId}.png")));
+        Assert.False(File.Exists(Path.Combine(factory.MediaRoot, "image", "album", $"{cat.AlbumId}.jpg")));
+    }
+
+    [Fact]
+    public async Task Upload_WithoutCover_LeavesCoverUrlNull()
+    {
+        var cat = await SeedCatalogAsync();
+        var c = await AdminClientAsync();
+        var res = await PostAsync(c, Form(cat, Fixture("sample-40s.mp3"), "a.mp3", "Bare"));
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("coverUrl").ValueKind);
+        await using var db = factory.CreateDbContext();
+        Assert.Null((await db.Albums.SingleAsync(a => a.Id == cat.AlbumId)).CoverKey);
     }
 
     [Fact]

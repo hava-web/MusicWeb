@@ -21,6 +21,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<FollowedArtist> FollowedArtists => Set<FollowedArtist>();
     public DbSet<Shelf> Shelves => Set<Shelf>();
     public DbSet<ShelfItem> ShelfItems => Set<ShelfItem>();
+    public DbSet<TrackPlayMark> TrackPlayMarks => Set<TrackPlayMark>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -128,6 +129,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.ItemType).HasConversion<string>().HasMaxLength(20);
             e.HasOne(x => x.Shelf).WithMany().HasForeignKey(x => x.ShelfId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.ShelfId, x.Position });
+        });
+
+        b.Entity<TrackPlayMark>(e =>
+        {
+            e.ToTable("track_play_marks");
+            e.HasKey(x => new { x.UserId, x.TrackId });
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Track).WithMany().HasForeignKey(x => x.TrackId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.TrackId);
         });
 
         // snake_case columns, keys and indexes

@@ -66,14 +66,9 @@ public static class AdminHttp
     /// <summary>Parses <c>page</c> (default 1) and <c>pageSize</c> (default 50, at most 200) and an optional <c>q</c>.</summary>
     public static bool TryReadListQuery(HttpRequest request, out int page, out int pageSize, out string? likePattern)
     {
-        page = 1; pageSize = DefaultPageSize; likePattern = null;
+        likePattern = null;
+        if (!TryReadPaging(request, out page, out pageSize)) return false;
         var query = request.Query;
-        if (query["page"] is { Count: > 0 } p && (p.Count > 1 || !int.TryParse(p[0], System.Globalization.NumberStyles.None,
-                System.Globalization.CultureInfo.InvariantCulture, out page) || page < 1 || page > MaxPage))
-            return false;
-        if (query["pageSize"] is { Count: > 0 } s && (s.Count > 1 || !int.TryParse(s[0], System.Globalization.NumberStyles.None,
-                System.Globalization.CultureInfo.InvariantCulture, out pageSize) || pageSize < 1 || pageSize > MaxPageSize))
-            return false;
         if (query["q"] is { Count: > 0 } q)
         {
             if (q.Count > 1) return false;
@@ -84,14 +79,33 @@ public static class AdminHttp
         return true;
     }
 
+    /// <summary>Parses <c>page</c> (default 1) and <c>pageSize</c> (default 50, at most 200). False when invalid.</summary>
+    public static bool TryReadPaging(HttpRequest request, out int page, out int pageSize)
+    {
+        page = 1; pageSize = DefaultPageSize;
+        var query = request.Query;
+        if (query["page"] is { Count: > 0 } p && (p.Count > 1 || !int.TryParse(p[0], System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out page) || page < 1 || page > MaxPage))
+            return false;
+        if (query["pageSize"] is { Count: > 0 } s && (s.Count > 1 || !int.TryParse(s[0], System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out pageSize) || pageSize < 1 || pageSize > MaxPageSize))
+            return false;
+        return true;
+    }
+
     public static async Task<PagedResponse<T>> PageAsync<T>(IQueryable<T> ordered, int total, int page, int pageSize, CancellationToken ct) =>
         new(await ordered.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct), page, pageSize, total);
 
-    /// <summary>Trims and checks a name: 1..max characters, no control characters. Null when invalid.</summary>
+    /// <summary>
+    /// Trims and checks a name: 1..max characters, no control characters (Cc) and no format characters
+    /// (Cf: zero-width spaces, bidi overrides such as U+202E, soft hyphens, BOM). Null when invalid.
+    /// </summary>
     public static string? CleanName(string? raw, int max)
     {
         var value = raw?.Trim();
-        if (string.IsNullOrEmpty(value) || value.Length > max || value.Any(char.IsControl)) return null;
+        if (string.IsNullOrEmpty(value) || value.Length > max
+            || value.Any(c => char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format))
+            return null;
         return value;
     }
 

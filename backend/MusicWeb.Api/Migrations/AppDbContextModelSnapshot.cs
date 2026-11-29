@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129072156_AdminCatalog";
+    public override string LastMigrationId => "20261129073656_TrackPlayMarks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -482,6 +482,27 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("track_genres");
             });
 
+        modelBuilder.Entity("MusicWeb.Api.Domain.TrackPlayMark", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<Guid>("TrackId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("track_id");
+
+                b.Property<DateTime>("LastCountedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_counted_at");
+
+                b.HasKey("UserId", "TrackId");
+
+                b.HasIndex("TrackId");
+
+                b.ToTable("track_play_marks");
+            });
+
         modelBuilder.Entity("MusicWeb.Api.Domain.User", b =>
             {
                 b.Property<Guid>("Id")
@@ -725,6 +746,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Genre");
 
                 b.Navigation("Track");
+            });
+
+        modelBuilder.Entity("MusicWeb.Api.Domain.TrackPlayMark", b =>
+            {
+                b.HasOne("MusicWeb.Api.Domain.Track", "Track")
+                    .WithMany()
+                    .HasForeignKey("TrackId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("MusicWeb.Api.Domain.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Track");
+
+                b.Navigation("User");
             });
 #pragma warning restore 612, 618
     }

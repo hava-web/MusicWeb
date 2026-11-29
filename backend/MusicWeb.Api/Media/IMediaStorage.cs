@@ -2,8 +2,8 @@ namespace MusicWeb.Api.Media;
 
 /// <summary>
 /// Media file store addressed by server-generated keys such as <c>full/{trackId}.mp3</c>,
-/// <c>preview/{trackId}.m4a</c> and <c>cover/{trackId}.png</c>. Implementations reject any key that is
-/// not a plain relative path (no <c>..</c>, no rooted path, no backslash).
+/// <c>preview/{trackId}.m4a</c> and <c>image/{kind}/{id}.png</c> (images go through <see cref="IImageStore"/>).
+/// Implementations reject any key that is not a plain relative path (no <c>..</c>, no rooted path, no backslash).
 /// </summary>
 public interface IMediaStorage
 {
