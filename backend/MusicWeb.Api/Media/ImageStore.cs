@@ -122,7 +122,9 @@ public sealed class ImageStore(IMediaStorage storage, AppDbContext db, ILogger<I
     public async Task<ImageFile?> TryOpenAsync(string kind, Guid id, CancellationToken ct = default)
     {
         if (!ImageKinds.TryParse(kind, out var parsedKind)) return null;
-        // B2/B3: the visibility check for hidden or deleted owners goes here, before storage is touched.
+        // Visibility (spec 2): an owner that is missing or hidden has no public image, decided before
+        // storage is touched. An album is also hidden when its artist is (same rule as the catalog).
+        if (!await OwnerVisibleAsync(parsedKind, id, ct)) return null;
 
         foreach (var format in Formats)
         {
@@ -148,6 +150,14 @@ public sealed class ImageStore(IMediaStorage storage, AppDbContext db, ILogger<I
     {
         ImageKind.Album => db.Albums.AnyAsync(a => a.Id == id, ct),
         ImageKind.Artist => db.Artists.AnyAsync(a => a.Id == id, ct),
+        ImageKind.Genre => db.Genres.AnyAsync(g => g.Id == id, ct),
+        _ => Task.FromResult(false),
+    };
+
+    private Task<bool> OwnerVisibleAsync(ImageKind kind, Guid id, CancellationToken ct) => kind switch
+    {
+        ImageKind.Album => db.Albums.AnyAsync(a => a.Id == id && !a.IsHidden && !a.Artist!.IsHidden, ct),
+        ImageKind.Artist => db.Artists.AnyAsync(a => a.Id == id && !a.IsHidden, ct),
         ImageKind.Genre => db.Genres.AnyAsync(g => g.Id == id, ct),
         _ => Task.FromResult(false),
     };

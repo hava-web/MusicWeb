@@ -67,6 +67,9 @@ app.MapLibrary();
 var admin = app.MapGroup("/api/admin").RequireAdmin();
 admin.MapGet("/ping", () => Results.Ok(new { status = "ok" }));
 admin.MapAdminUploads();
+admin.MapAdminArtistsAndAlbums();
+admin.MapAdminGenresAndTracks();
+admin.MapAdminShelves();
 
 app.Run();
 
