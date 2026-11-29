@@ -7,7 +7,7 @@ test('admin uploads an MP3; a guest gets the preview, the admin the full track',
   await page.goto('/')
   await signIn(page, ADMIN.email, ADMIN.password)
   await uploadSampleTrack(page, {
-    title, albumTitle: SEED.uploadAlbum.title, artistName: SEED.artist.name, genreId: SEED.genre.id, file: SAMPLE_MP3,
+    title, albumTitle: SEED.uploadAlbum.title, artistName: SEED.artist.name, genreName: SEED.genre.name, file: SAMPLE_MP3,
   })
   await signOut(page)
 
@@ -48,7 +48,7 @@ test('register, verify by the dev email link, sign in, add to a playlist; it sur
   await page.goto('/library')
   await page.getByLabel('Tên playlist').fill(playlist)
   await page.getByRole('button', { name: 'Tạo playlist' }).click()
-  await expect(page.getByRole('link', { name: playlist })).toBeVisible()
+  await expect(page.getByRole('link', { name: playlist, exact: true })).toBeVisible()
 
   // The preview album's track is uploaded by seed.setup.ts.
   await page.goto(`/albums/${SEED.previewAlbum.id}`)
@@ -60,7 +60,7 @@ test('register, verify by the dev email link, sign in, add to a playlist; it sur
   await signOut(page)
   await signIn(page, email, password)
   await page.goto('/library')
-  await page.getByRole('link', { name: playlist }).click()
+  await page.getByRole('link', { name: playlist, exact: true }).click()
   await expect(page.getByRole('heading', { name: playlist })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Phát E2E Preview Track$/ })).toBeVisible()
 })

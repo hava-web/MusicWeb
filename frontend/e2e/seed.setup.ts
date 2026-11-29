@@ -8,7 +8,7 @@ test('seed: admin uploads the preview track', async ({ page }) => {
   await signIn(page, ADMIN.email, ADMIN.password)
   await uploadSampleTrack(page, {
     title: PREVIEW_TRACK_TITLE, albumTitle: SEED.previewAlbum.title, artistName: SEED.artist.name,
-    genreId: SEED.genre.id, file: SAMPLE_MP3,
+    genreName: SEED.genre.name, file: SAMPLE_MP3,
   })
   await signOut(page)
 })

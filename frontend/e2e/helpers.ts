@@ -51,7 +51,7 @@ export async function readVerificationLink(email: string, timeoutMs = 15_000): P
 
 /** Uploads the sample MP3 through the admin form (the admin must be signed in) and returns the new track id. */
 export async function uploadSampleTrack(
-  page: Page, track: { title: string; albumTitle: string; artistName: string; genreId: string; file: string },
+  page: Page, track: { title: string; albumTitle: string; artistName: string; genreName: string; file: string },
 ): Promise<string> {
   await page.goto('/admin/upload')
   await expect(page.getByRole('heading', { name: 'Tải bài hát lên' })).toBeVisible()
@@ -61,7 +61,8 @@ export async function uploadSampleTrack(
   await page.getByRole('button', { name: `Chọn album ${track.albumTitle}` }).click()
   await page.getByLabel('Tìm nghệ sĩ').fill(track.artistName)
   await page.getByRole('button', { name: `Chọn nghệ sĩ ${track.artistName}` }).click()
-  await page.getByLabel('Mã thể loại').fill(track.genreId)
+  // Genres are picked as chips on the admin form (the chip's accessible name is the genre name).
+  await page.getByRole('button', { name: track.genreName, exact: true }).click()
   await page.getByRole('button', { name: 'Tải lên', exact: true }).click()
   const done = page.getByRole('status').filter({ hasText: 'Đã tải lên:' })
   await expect(done).toBeVisible({ timeout: 30_000 })
