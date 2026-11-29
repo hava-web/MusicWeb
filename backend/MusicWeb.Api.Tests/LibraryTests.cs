@@ -345,4 +345,76 @@ public class LibraryTests(AuthApiFactory factory) : IClassFixture<AuthApiFactory
         Assert.Equal([a2, a1], json.EnumerateArray().Select(e => e.GetProperty("id").GetGuid()).ToArray());
         Assert.False(json[0].TryGetProperty("userId", out _));
     }
+
+    private static void AssertNoKeys(string json)
+    {
+        Assert.DoesNotContain("coverKey", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("imageKey", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task SavedAlbums_ReturnCoverUrl_NotKey()
+    {
+        var (user, c) = await SignedInAsync();
+        var (_, withImg, _) = await SeedTracksAsync(0);
+        var (_, without, _) = await SeedTracksAsync(0);
+        await using (var db = factory.CreateDbContext())
+        {
+            (await db.Albums.SingleAsync(a => a.Id == withImg)).CoverKey = $"image/album/{withImg}.png";
+            var now = DateTime.UtcNow;
+            db.SavedAlbums.AddRange(new SavedAlbum { UserId = user.Id, AlbumId = withImg, SavedAt = now.AddMinutes(1) },
+                new SavedAlbum { UserId = user.Id, AlbumId = without, SavedAt = now });
+            await db.SaveChangesAsync();
+        }
+        var text = await (await c.GetAsync("/api/me/saved-albums")).Content.ReadAsStringAsync();
+        AssertNoKeys(text);
+        var json = JsonDocument.Parse(text).RootElement;
+        Assert.Equal($"/api/images/album/{withImg:D}", json[0].GetProperty("coverUrl").GetString());
+        Assert.Equal(JsonValueKind.Null, json[1].GetProperty("coverUrl").ValueKind);
+    }
+
+    [Fact]
+    public async Task Follows_ReturnImageUrl_NotKey()
+    {
+        var (user, c) = await SignedInAsync();
+        var (withImg, _, _) = await SeedTracksAsync(0);
+        var (without, _, _) = await SeedTracksAsync(0);
+        await using (var db = factory.CreateDbContext())
+        {
+            (await db.Artists.SingleAsync(a => a.Id == withImg)).ImageKey = $"image/artist/{withImg}.png";
+            var now = DateTime.UtcNow;
+            db.FollowedArtists.AddRange(new FollowedArtist { UserId = user.Id, ArtistId = withImg, FollowedAt = now.AddMinutes(1) },
+                new FollowedArtist { UserId = user.Id, ArtistId = without, FollowedAt = now });
+            await db.SaveChangesAsync();
+        }
+        var text = await (await c.GetAsync("/api/me/follows")).Content.ReadAsStringAsync();
+        AssertNoKeys(text);
+        var json = JsonDocument.Parse(text).RootElement;
+        Assert.Equal($"/api/images/artist/{withImg:D}", json[0].GetProperty("imageUrl").GetString());
+        Assert.Equal(JsonValueKind.Null, json[1].GetProperty("imageUrl").ValueKind);
+    }
+
+    [Fact]
+    public async Task PlaylistTracks_ReturnCoverUrl_NotKey_AndLikedHasNoKeys()
+    {
+        var (user, c) = await SignedInAsync();
+        var (_, withImg, t1) = await SeedTracksAsync(1);
+        var (_, _, t2) = await SeedTracksAsync(1);
+        await using (var db = factory.CreateDbContext())
+        {
+            (await db.Albums.SingleAsync(a => a.Id == withImg)).CoverKey = $"image/album/{withImg}.png";
+            db.LikedTracks.Add(new LikedTrack { UserId = user.Id, TrackId = t1[0], LikedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        var pid = await CreatePlaylistAsync(c);
+        Assert.Equal(HttpStatusCode.NoContent, (await AddTrack(c, pid, t1[0])).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await AddTrack(c, pid, t2[0])).StatusCode);
+        var text = await (await c.GetAsync($"/api/me/playlists/{pid}")).Content.ReadAsStringAsync();
+        AssertNoKeys(text);
+        var tracks = JsonDocument.Parse(text).RootElement.GetProperty("tracks");
+        Assert.Equal($"/api/images/album/{withImg:D}", tracks[0].GetProperty("coverUrl").GetString());
+        Assert.Equal(JsonValueKind.Null, tracks[1].GetProperty("coverUrl").ValueKind);
+        AssertNoKeys(await (await c.GetAsync("/api/me/liked")).Content.ReadAsStringAsync());
+        AssertNoKeys(await (await c.GetAsync("/api/me/playlists")).Content.ReadAsStringAsync());
+    }
 }

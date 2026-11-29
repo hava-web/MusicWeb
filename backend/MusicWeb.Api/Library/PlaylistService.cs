@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MusicWeb.Api.Data;
 using MusicWeb.Api.Domain;
+using MusicWeb.Api.Media;
 
 namespace MusicWeb.Api.Library;
 
@@ -11,7 +12,7 @@ public sealed record PlaylistSummaryDto(Guid Id, string Name, int TrackCount, Da
 /// <summary>One playlist row. Unavailable tracks (hidden/deleted, or on a hidden album/artist) carry no metadata.</summary>
 public sealed record PlaylistTrackDto(
     Guid TrackId, int Position, bool IsAvailable, string? Title, Guid? ArtistId, string? ArtistName,
-    Guid? AlbumId, string? AlbumTitle, string? CoverKey, int? DurationMs);
+    Guid? AlbumId, string? AlbumTitle, string? CoverUrl, int? DurationMs);
 
 public sealed record PlaylistDto(Guid Id, string Name, DateTime CreatedAt, IReadOnlyList<PlaylistTrackDto> Tracks);
 
@@ -55,7 +56,7 @@ public sealed class PlaylistService(AppDbContext db, TimeProvider clock)
                 pt.Track.AlbumId, AlbumTitle = pt.Track.Album!.Title, pt.Track.Album.CoverKey, pt.Track.DurationMs,
             }).ToListAsync(ct);
         var tracks = rows.Select(r => r.Available
-            ? new PlaylistTrackDto(r.TrackId, r.Position, true, r.Title, r.ArtistId, r.ArtistName, r.AlbumId, r.AlbumTitle, r.CoverKey, r.DurationMs)
+            ? new PlaylistTrackDto(r.TrackId, r.Position, true, r.Title, r.ArtistId, r.ArtistName, r.AlbumId, r.AlbumTitle, ImageUrls.For(ImageKind.Album, r.AlbumId, r.CoverKey), r.DurationMs)
             : new PlaylistTrackDto(r.TrackId, r.Position, false, null, null, null, null, null, null, null)).ToList();
         return new PlaylistDto(p.Id, p.Name, p.CreatedAt, tracks);
     }

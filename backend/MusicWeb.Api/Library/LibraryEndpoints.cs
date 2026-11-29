@@ -3,6 +3,7 @@ using Npgsql;
 using MusicWeb.Api.Auth;
 using MusicWeb.Api.Data;
 using MusicWeb.Api.Domain;
+using MusicWeb.Api.Media;
 
 namespace MusicWeb.Api.Library;
 
@@ -12,8 +13,8 @@ public sealed record ReorderRequest(List<Guid>? TrackIds);
 public sealed record MembershipDto(bool Active);
 /// <summary>Liked track. When unavailable (hidden/deleted, or on a hidden album/artist) only the id is filled.</summary>
 public sealed record LikedTrackDto(Guid Id, bool IsAvailable, string? Title, Guid? AlbumId, string? ArtistName, int? DurationMs);
-public sealed record SavedAlbumDto(Guid Id, string Title, string? CoverKey, string ArtistName);
-public sealed record FollowedArtistDto(Guid Id, string Name, string? ImageKey);
+public sealed record SavedAlbumDto(Guid Id, string Title, string? CoverUrl, string ArtistName);
+public sealed record FollowedArtistDto(Guid Id, string Name, string? ImageUrl);
 
 public static class LibraryEndpoints
 {
@@ -64,7 +65,8 @@ public static class LibraryEndpoints
             return Results.Ok(await db.SavedAlbums.AsNoTracking()
                 .Where(x => x.UserId == uid && !x.Album!.IsHidden && !x.Album.Artist!.IsHidden)
                 .OrderByDescending(x => x.SavedAt).ThenBy(x => x.AlbumId).Take(ListLimit)
-                .Select(x => new SavedAlbumDto(x.AlbumId, x.Album!.Title, x.Album.CoverKey, x.Album.Artist!.Name))
+                .Select(x => new SavedAlbumDto(x.AlbumId, x.Album!.Title,
+                    ImageUrls.For(ImageKind.Album, x.AlbumId, x.Album.CoverKey), x.Album.Artist!.Name))
                 .ToListAsync(ct));
         });
         me.MapGet("/follows", async (CurrentUser u, AppDbContext db, CancellationToken ct) =>
@@ -73,7 +75,7 @@ public static class LibraryEndpoints
             return Results.Ok(await db.FollowedArtists.AsNoTracking()
                 .Where(x => x.UserId == uid && !x.Artist!.IsHidden)
                 .OrderByDescending(x => x.FollowedAt).ThenBy(x => x.ArtistId).Take(ListLimit)
-                .Select(x => new FollowedArtistDto(x.ArtistId, x.Artist!.Name, x.Artist.ImageKey))
+                .Select(x => new FollowedArtistDto(x.ArtistId, x.Artist!.Name, ImageUrls.For(ImageKind.Artist, x.ArtistId, x.Artist.ImageKey)))
                 .ToListAsync(ct));
         });
 
