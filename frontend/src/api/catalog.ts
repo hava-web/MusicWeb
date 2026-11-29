@@ -11,7 +11,7 @@ export type AlbumSummaryDto = {
 export type ArtistSummaryDto = { id: string; name: string; isVerified: boolean; imageUrl: string | null }
 export type SearchResponse = { tracks: TrackDto[]; albums: AlbumSummaryDto[]; artists: ArtistSummaryDto[] }
 export type ArtistPageDto = {
-  id: string; name: string; bio: string | null; imageUrl?: string | null; topTracks: TrackDto[]; albums: AlbumSummaryDto[]
+  id: string; name: string; bio: string | null; isVerified?: boolean; imageUrl?: string | null; topTracks: TrackDto[]; albums: AlbumSummaryDto[]
 }
 export type AlbumPageDto = {
   id: string; title: string; artistId: string; artistName: string; releaseYear: number | null; coverUrl?: string | null
@@ -45,6 +45,17 @@ export const fetchAlbum = (id: string) => get<AlbumPageDto>(`/api/albums/${encod
 export async function fetchFollowing(artistId: string): Promise<boolean> {
   return (await get<{ active: boolean }>(`/api/me/follows/${encodeURIComponent(artistId)}`)).active
 }
+
+export async function fetchSaved(albumId: string): Promise<boolean> {
+  return (await get<{ active: boolean }>(`/api/me/saved-albums/${encodeURIComponent(albumId)}`)).active
+}
+
+export async function setSaved(albumId: string, save: boolean): Promise<void> {
+  const res = await apiFetch(`/api/me/saved-albums/${encodeURIComponent(albumId)}`, { method: save ? 'PUT' : 'DELETE' })
+  if (!res.ok) throw new Error(String(res.status))
+}
+
+export const isNotFound = (e: unknown): boolean => e instanceof Error && e.message === '404'
 
 export async function setFollowing(artistId: string, follow: boolean): Promise<void> {
   const res = await apiFetch(`/api/me/follows/${encodeURIComponent(artistId)}`, { method: follow ? 'PUT' : 'DELETE' })

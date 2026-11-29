@@ -12,18 +12,21 @@ type Props = {
   coverUrl?: string | null
   showCover?: boolean
   albumTitle?: string | null
+  /** When set, a plays column is shown before the duration. */
+  plays?: number
 }
 
-export function TrackRow({ index, track, onPlay, actions, coverUrl = null, showCover = false, albumTitle = null }: Props) {
+export function TrackRow({ index, track, onPlay, actions, coverUrl = null, showCover = false, albumTitle = null, plays }: Props) {
   const ok = track.isAvailable
   return (
-    <li className={`track${actions ? ' track--actions' : ''}${showCover ? ' track--cover' : ''}${ok ? '' : ' track--unavailable'}`}>
+    <li className={`track${actions ? ' track--actions' : ''}${showCover ? ' track--cover' : ''}${plays !== undefined ? ' track--plays' : ''}${ok ? '' : ' track--unavailable'}`}>
       <span className="track__n">{index + 1}</span>
       {showCover && <Cover title={track.title} size="sm" src={coverUrl} />}
       <button className="track__play" disabled={!ok} onClick={() => ok && onPlay()} aria-label={`Phát ${track.title}`}>
         <span className="track__title">{track.title}</span>
         <span className="track__artist">{albumTitle ? `${track.artistName} · ${albumTitle}` : track.artistName}</span>
       </button>
+      {plays !== undefined && <span className="track__plays">{plays.toLocaleString('vi-VN')}</span>}
       <span className="duration">{formatDuration(track.durationMs)}</span>
       {actions}
     </li>

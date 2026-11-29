@@ -39,4 +39,25 @@ describe('ArtistPage', () => {
     const put = calls.find((c) => c.key === 'PUT /api/me/follows/ar1')!
     expect((put.init!.headers as Record<string, string>)['X-XSRF-TOKEN']).toBe('tok')
   })
+
+  it('ArtistPage_Unknown_ShowsFixedNotFoundCopy', async () => {
+    mockFetch({ 'GET /api/auth/me': () => json(401), 'GET /api/artists/ar1': () => json(404, { detail: 'secret server text' }) })
+    renderWithProviders(<ArtistPage id="ar1" />)
+    expect(await screen.findByText('Không tìm thấy nghệ sĩ.')).toBeInTheDocument()
+    expect(screen.queryByText(/secret/)).toBeNull()
+  })
+
+  it('ArtistPage_ServerError_ShowsGenericCopy', async () => {
+    mockFetch({ 'GET /api/auth/me': () => json(401), 'GET /api/artists/ar1': () => json(500, { detail: 'secret' }) })
+    renderWithProviders(<ArtistPage id="ar1" />)
+    expect(await screen.findByRole('alert')).not.toHaveTextContent('Không tìm thấy')
+  })
+
+  it('ArtistPage_Verified_ShowsBadgeAndBioCard', async () => {
+    mockFetch({ 'GET /api/auth/me': () => json(401), 'GET /api/artists/ar1': () => json(200, { ...artist, isVerified: true, bio: 'Tiểu sử' }) })
+    renderWithProviders(<ArtistPage id="ar1" />)
+    expect(await screen.findByText('Nghệ sĩ đã xác minh')).toBeInTheDocument()
+    expect(screen.getByText('Giới thiệu')).toBeInTheDocument()
+    expect(screen.getByText('Tiểu sử')).toBeInTheDocument()
+  })
 })
