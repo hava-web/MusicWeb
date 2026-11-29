@@ -62,6 +62,7 @@ app.MapPasswordAuth();
 app.MapGoogleAuth();
 app.MapCatalog();
 app.MapStreaming();
+app.MapImages();
 app.MapLibrary();
 var admin = app.MapGroup("/api/admin").RequireAdmin();
 admin.MapGet("/ping", () => Results.Ok(new { status = "ok" }));

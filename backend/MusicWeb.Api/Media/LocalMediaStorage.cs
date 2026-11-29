@@ -30,7 +30,11 @@ public sealed partial class LocalMediaStorage : IMediaStorage
         return full;
     }
 
-    public async Task SaveAsync(string key, Stream content, CancellationToken ct = default)
+    public Task SaveAsync(string key, Stream content, CancellationToken ct = default) => WriteAsync(key, content, overwrite: false, ct);
+
+    public Task ReplaceAsync(string key, Stream content, CancellationToken ct = default) => WriteAsync(key, content, overwrite: true, ct);
+
+    private async Task WriteAsync(string key, Stream content, bool overwrite, CancellationToken ct)
     {
         var path = PathFor(key);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -40,7 +44,7 @@ public sealed partial class LocalMediaStorage : IMediaStorage
         {
             await using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
                 await content.CopyToAsync(fs, ct);
-            File.Move(temp, path, overwrite: false);
+            File.Move(temp, path, overwrite);
         }
         catch
         {

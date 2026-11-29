@@ -10,6 +10,16 @@ public interface IMediaStorage
     /// <summary>Writes a new object. Fails if the key already exists.</summary>
     Task SaveAsync(string key, Stream content, CancellationToken ct = default);
 
+    /// <summary>
+    /// Writes an object, replacing any existing one at the key. The default deletes then saves (a reader
+    /// may briefly see it missing); <see cref="LocalMediaStorage"/> replaces atomically.
+    /// </summary>
+    async Task ReplaceAsync(string key, Stream content, CancellationToken ct = default)
+    {
+        await DeleteAsync(key, ct);
+        await SaveAsync(key, content, ct);
+    }
+
     /// <summary>Removes the object if present.</summary>
     Task DeleteAsync(string key, CancellationToken ct = default);
 
@@ -46,6 +56,7 @@ public static class MediaServices
         });
         services.AddSingleton<IFfmpegRunner, ProcessFfmpegRunner>();
         services.AddSingleton<PreviewCutter>();
+        services.AddScoped<IImageStore, ImageStore>();
         return services;
     }
 }
