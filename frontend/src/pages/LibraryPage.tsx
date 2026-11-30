@@ -43,22 +43,32 @@ function PlaylistsTab({ enabled }: { enabled: boolean }) {
 
   return (
     <div>
-      <form className="row" onSubmit={(e) => void submit(e)}>
+      <form className="lib-create" onSubmit={(e) => void submit(e)}>
         <label className="field">
           Tên playlist
-          <input className="input" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
+          <span className="lib-create__row">
+            <input className="input" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
+            <button className="btn btn--primary" disabled={busy}>Tạo playlist</button>
+          </span>
         </label>
-        <button className="btn btn--primary" disabled={busy}>Tạo playlist</button>
+        {q.data && <p className="card__sub lib-create__count">{q.data.length}/{MAX_PLAYLISTS} playlist</p>}
       </form>
       {error && <p className="msg msg--error" role="alert">{error}</p>}
       <Status q={q} />
       {q.data && (
         <>
-          <p className="card__sub">{q.data.length}/{MAX_PLAYLISTS} playlist</p>
-          {q.data.length === 0 && <p>Bạn chưa có playlist nào.</p>}
-          <ul className="plain">
+          {q.data.length === 0 && <p className="lib-empty">Bạn chưa có playlist nào.</p>}
+          <ul className="plain lib-list">
             {q.data.map((p) => (
-              <li key={p.id}><Link href={`/playlists/${p.id}`}>{p.name}</Link> <span className="card__sub">· {p.trackCount} bài hát</span></li>
+              <li key={p.id}>
+                <Link className="lib-item" href={`/playlists/${p.id}`}>
+                  <Cover title={p.name} />
+                  <span className="lib-item__text">
+                    <strong className="lib-item__title">{p.name}</strong>
+                    <span className="card__sub">{p.trackCount} bài hát</span>
+                  </span>
+                </Link>
+              </li>
             ))}
           </ul>
         </>
@@ -109,15 +119,15 @@ export function LibraryPage() {
   const [tab, setTab] = useState<Tab>('playlists')
   if (loading || !signedIn) return null
   return (
-    <section>
+    <section className="lib">
       <h1>Thư viện</h1>
-      <div className="tabs" role="tablist" aria-label="Thư viện">
+      <div className="tabs lib__tabs" role="tablist" aria-label="Thư viện">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className={`btn ${tab === t.id ? 'btn--primary' : 'btn--ghost'}`}
             onClick={() => setTab(t.id)}>{t.label}</button>
         ))}
+        <button className="btn btn--ghost" onClick={() => navigate('/liked')}>Bài hát đã thích</button>
       </div>
-      <button className="btn btn--ghost" onClick={() => navigate('/liked')}>Bài hát đã thích</button>
       <div role="tabpanel">
         {tab === 'playlists' && <PlaylistsTab enabled />}
         {tab === 'albums' && <AlbumsTab enabled />}

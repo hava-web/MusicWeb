@@ -129,6 +129,18 @@ describe('LibraryPage', () => {
     expect(calls.some((c) => c.key.startsWith('POST'))).toBe(false)
   })
 
+  it('CreatePlaylist_InputAndSubmit_ShareOneContainer', async () => {
+    mockFetch({
+      'GET /api/auth/me': () => json(200, me),
+      'GET /api/me/playlists': () => json(200, []),
+    })
+    renderWithProviders(<LibraryPage />)
+    await screen.findByText('Bạn chưa có playlist nào.')
+    const row = screen.getByLabelText('Tên playlist').closest('.lib-create__row')
+    expect(row).not.toBeNull()
+    expect(within(row as HTMLElement).getByRole('button', { name: 'Tạo playlist' })).toBeInTheDocument()
+  })
+
   it('LibraryPage_Guest_RedirectsToLoginWithoutLibraryRequest', async () => {
     const { calls } = mockFetch({ 'GET /api/auth/me': () => json(401) })
     renderWithProviders(<LibraryPage />)
