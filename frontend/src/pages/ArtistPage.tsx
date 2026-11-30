@@ -60,8 +60,8 @@ export function ArtistPage({ id }: { id: string }) {
       </div>
       {toggle.isError && <p className="msg msg--error" role="alert">Không cập nhật được. Thử lại sau.</p>}
       {dtoTracks.length > 0 && (
-        <section><h2>Phổ biến</h2>
-          <ol className="plain">
+        <section className="artist-section"><h2>Phổ biến</h2>
+          <ol className="plain artist-tracks">
             {visible.map((t, i) => (
               <TrackRow key={t.id} index={i} track={playable[i]} showCover coverUrl={t.coverUrl} plays={t.playsCount} queueable
                 onPlay={() => player.playAlbum(playable, i)} />
@@ -73,7 +73,7 @@ export function ArtistPage({ id }: { id: string }) {
         </section>
       )}
       {data.albums.length > 0 && (
-        <section><h2>Danh sách album</h2>
+        <section className="artist-section"><h2>Danh sách album</h2>
           <div className="grid">
             {data.albums.map((a) => (
               <Link key={a.id} className="card" href={`/albums/${a.id}`}>
@@ -85,7 +85,7 @@ export function ArtistPage({ id }: { id: string }) {
         </section>
       )}
       {data.bio && (
-        <section><h2>Giới thiệu</h2>
+        <section className="artist-section"><h2>Giới thiệu</h2>
           <div className="about">{data.bio}</div>
         </section>
       )}
