@@ -262,8 +262,14 @@ a { color: var(--primary); }
 .play-circle:hover:not(:disabled) { background: var(--primary); color: var(--on-primary); }
 .play-circle:disabled { opacity: 0.5; cursor: not-allowed; }
 .about { padding: var(--gutter-md); border-radius: var(--radius-md); background: var(--surface-container); overflow-wrap: anywhere; white-space: pre-line; }
-.track--plays.track--cover { grid-template-columns: 32px 40px minmax(0, 1fr) auto auto; }
-.track__plays { color: var(--on-surface-variant); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+/* Cover + plays rows: index | cover | main | plays | duration [| menu ] on a single line. */
+.track--plays.track--cover { grid-template-columns: 2rem 40px minmax(0, 1fr) 4rem 3.5rem; }
+.track--plays.track--cover.track--actions { grid-template-columns: 2rem 40px minmax(0, 1fr) 4rem 3.5rem 2.5rem; }
+.track--cover .duration { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.track--plays .track__play { min-width: 0; }
+.track--plays .track__title, .track--plays .track__artist { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track__plays { color: var(--on-surface-variant); font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.track--plays .track__actions { justify-content: flex-end; }
 .track-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .track-table th { text-align: left; padding: var(--gutter-xs) var(--gutter-sm); color: var(--on-surface-variant); font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--outline-variant); }
 .track-table td { padding: var(--gutter-xs) var(--gutter-sm); vertical-align: middle; }
@@ -285,6 +291,9 @@ a { color: var(--primary); }
   .page-hero .cover--lg { width: 160px; flex-basis: 160px; }
   .page-hero__title { font-size: 32px; line-height: 40px; }
   .track-table .col-plays { display: none; }
+  .track__plays { display: none; }
+  .track--plays.track--cover { grid-template-columns: 2rem 40px minmax(0, 1fr) 3.5rem; }
+  .track--plays.track--cover.track--actions { grid-template-columns: 2rem 40px minmax(0, 1fr) 3.5rem 2.5rem; }
 }
 
 .lib-row:hover { background: var(--surface-container-high); }
