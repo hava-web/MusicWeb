@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetCsrfToken } from '../auth/api'
 import { json, mockFetch } from '../test/mockFetch'
@@ -21,7 +22,17 @@ const genres = [
 ]
 
 function routes(h: unknown, g: unknown) {
-  mockFetch({ 'GET /api/auth/me': () => json(401), 'GET /api/home': () => json(200, h), 'GET /api/genres': () => json(200, g) })
+  mockFetch({
+    'GET /api/auth/me': () => json(401),
+    'GET /api/home?filter=all': () => json(200, h),
+    'GET /api/home?filter=new': () => json(200, chartShelf('Mới phát hành')),
+    'GET /api/home?filter=chart': () => json(200, chartShelf('Bảng xếp hạng')),
+    'GET /api/genres': () => json(200, g),
+  })
+}
+
+function chartShelf(title: string) {
+  return { shelves: [{ id: title, title, items: [home.shelves[0].items[1]] }] }
 }
 
 describe('HomePage', () => {
@@ -38,8 +49,28 @@ describe('HomePage', () => {
     expect(screen.getByRole('link', { name: /Chúng Ta/ })).toHaveAttribute('href', '/albums/al1')
     expect(screen.getByRole('link', { name: /Một/ })).toHaveAttribute('href', '/albums/al1')
     expect(screen.getByRole('link', { name: 'Sơn Tùng' })).toHaveAttribute('href', '/artists/ar1')
-    expect(screen.getByRole('button', { name: 'Hiển thị tất cả' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hiển thị tất cả' })).not.toBeInTheDocument() // 3 items: nothing hidden
     expect(screen.getByRole('button', { name: 'Tất cả' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('Hiển thị tất cả expands a shelf longer than the preview and collapses it again', async () => {
+    const many = {
+      shelves: [{
+        id: 's2', title: 'Dài',
+        items: Array.from({ length: 8 }, (_, i) => ({
+          type: 'artist', id: `ar${i}`, title: `Nghệ sĩ ${i}`, subtitle: null, imageUrl: null,
+          artistId: null, artistName: null, albumId: null, albumTitle: null, durationMs: null,
+        })),
+      }],
+    }
+    routes(many, genres)
+    renderWithProviders(<HomePage />)
+    await screen.findByRole('heading', { name: 'Dài' })
+    expect(screen.queryByRole('link', { name: /Nghệ sĩ 7/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Hiển thị tất cả' }))
+    expect(screen.getByRole('link', { name: /Nghệ sĩ 7/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Thu gọn' }))
+    expect(screen.queryByRole('link', { name: /Nghệ sĩ 7/ })).not.toBeInTheDocument()
   })
 
   it('genre tiles link to /genres/:id', async () => {
@@ -61,6 +92,26 @@ describe('HomePage', () => {
     renderWithProviders(<HomePage />)
     expect(await screen.findByText('Chưa có nội dung để hiển thị.')).toBeInTheDocument()
     expect(screen.queryByText('Tìm kiếm gần đây')).not.toBeInTheDocument()
+  })
+
+  it('filter chips request the matching home shelf', async () => {
+    routes(home, genres)
+    renderWithProviders(<HomePage />)
+    expect(await screen.findByRole('heading', { name: 'Nổi bật' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Bảng xếp hạng' }))
+    expect(await screen.findByRole('heading', { name: 'Bảng xếp hạng' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Nổi bật' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Duyệt tất cả')).not.toBeInTheDocument()
+  })
+
+  it('Tâm trạng shows the placeholder without a request', async () => {
+    const { fn } = mockFetch({ 'GET /api/auth/me': () => json(401), 'GET /api/home?filter=all': () => json(200, home), 'GET /api/genres': () => json(200, genres) })
+    renderWithProviders(<HomePage />)
+    await screen.findByRole('heading', { name: 'Nổi bật' })
+    await userEvent.click(screen.getByRole('button', { name: 'Tâm trạng' }))
+    expect(screen.getByText('Sắp có')).toBeInTheDocument()
+    const homeCalls = fn.mock.calls.filter(([u]) => String(u).includes('/api/home'))
+    expect(homeCalls.map(([u]) => String(u))).not.toContain('/api/home?filter=mood')
   })
 
   it('shows a skeleton while loading', () => {

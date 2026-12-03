@@ -37,7 +37,8 @@ export const GENRE_PAGE_SIZE = 20
 export const fetchGenreTracks = (id: string, page: number) =>
   get<PagedTracks>(`/api/genres/${encodeURIComponent(id)}/tracks?page=${page}&pageSize=${GENRE_PAGE_SIZE}`)
 export const genreImage = (g: GenreDto): string | null => g.imageUrl ?? (g.hasImage ? `/api/images/genre/${g.id}` : null)
-export const fetchHome = () => get<HomeResponse>('/api/home')
+export type HomeFilter = 'all' | 'new' | 'chart'
+export const fetchHome = (filter: HomeFilter = 'all') => get<HomeResponse>(`/api/home?filter=${filter}`)
 export const fetchSearch = (q: string) => get<SearchResponse>(`/api/search?q=${encodeURIComponent(q)}`)
 export const fetchArtist = (id: string) => get<ArtistPageDto>(`/api/artists/${encodeURIComponent(id)}`)
 export const fetchAlbum = (id: string) => get<AlbumPageDto>(`/api/albums/${encodeURIComponent(id)}`)

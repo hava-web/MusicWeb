@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchGenres, fetchHome, genreImage, type ShelfItemDto } from '../api/catalog'
+import { fetchGenres, fetchHome, genreImage, type HomeFilter, type ShelfItemDto } from '../api/catalog'
 import { Cover } from '../components/Cover'
 import { Link } from '../app/router'
 import { readRecentlyPlayed } from './recentlyPlayed'
@@ -11,7 +11,15 @@ function greeting(hour = new Date().getHours()): string {
   return 'Chào buổi tối'
 }
 
-const CHIPS = ['Tất cả', 'Mới phát hành', 'Bảng xếp hạng', 'Tâm trạng']
+// 'mood' has no data yet: its tab shows a placeholder and makes no request.
+const CHIPS: { label: string; filter: HomeFilter | 'mood' }[] = [
+  { label: 'Tất cả', filter: 'all' },
+  { label: 'Mới phát hành', filter: 'new' },
+  { label: 'Bảng xếp hạng', filter: 'chart' },
+  { label: 'Tâm trạng', filter: 'mood' },
+]
+// Shelves show this many items until "Hiển thị tất cả" expands them.
+const SHELF_PREVIEW = 6
 const TYPE_LABEL = { track: 'Bài hát', album: 'Album', artist: 'Nghệ sĩ', playlist: 'Danh sách phát' }
 
 function Card({ href, title, subtitle, imageUrl, round }: {
@@ -33,26 +41,43 @@ function itemHref(i: ShelfItemDto): string | null {
 }
 
 export function HomePage() {
-  const home = useQuery({ queryKey: ['home'], queryFn: fetchHome })
-  const genres = useQuery({ queryKey: ['genres'], queryFn: () => fetchGenres() })
   const [chip, setChip] = useState(CHIPS[0])
+  const filter = chip.filter
+  const isMood = filter === 'mood'
+  const isAll = filter === 'all'
+  const home = useQuery({
+    queryKey: ['home', filter],
+    queryFn: () => fetchHome(filter as HomeFilter),
+    enabled: !isMood,
+  })
+  const genres = useQuery({ queryKey: ['genres'], queryFn: () => fetchGenres(), enabled: isAll })
   const [recent] = useState(readRecentlyPlayed)
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
 
-  const loading = home.isPending || genres.isPending
-  const shelves = home.data?.shelves ?? []
-  const genreList = genres.data ?? []
-  const failed = home.isError && genres.isError
+  function toggleShelf(id: string) {
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const loading = !isMood && (home.isPending || (isAll && genres.isPending))
+  const shelves = isMood ? [] : (home.data?.shelves ?? [])
+  const genreList = isAll ? (genres.data ?? []) : []
+  const failed = !isMood && home.isError && (!isAll || genres.isError)
 
   return (
     <section className="home">
       <h1 className="home__greeting">{greeting()}</h1>
       <div className="chips" role="group" aria-label="Bộ lọc">
         {CHIPS.map((c) => (
-          <button key={c} type="button" className="chip" aria-pressed={chip === c} onClick={() => setChip(c)}>{c}</button>
+          <button key={c.label} type="button" className="chip" aria-pressed={chip === c} onClick={() => setChip(c)}>{c.label}</button>
         ))}
       </div>
 
-      {recent.length > 0 && (
+      {isAll && recent.length > 0 && (
         <section className="home__section" aria-labelledby="home-recent">
           <h2 id="home-recent">Tìm kiếm gần đây</h2>
           <div className="grid">
@@ -73,20 +98,30 @@ export function HomePage() {
       )}
       {failed && <p className="msg msg--error" role="alert">Không tải được trang chủ. Thử lại sau.</p>}
 
-      {shelves.map((s) => (
-        <section key={s.id} className="home__section" aria-label={s.title}>
-          <div className="section-head">
-            <h2>{s.title}</h2>
-            <button type="button" className="link-btn">Hiển thị tất cả</button>
-          </div>
-          <div className="grid">
-            {s.items.map((i) => (
-              <Card key={`${i.type}-${i.id}`} href={itemHref(i)} title={i.title} subtitle={i.subtitle ?? ''}
-                imageUrl={i.imageUrl} round={i.type === 'artist'} />
-            ))}
-          </div>
-        </section>
-      ))}
+      {isMood && <p className="home__empty">Sắp có</p>}
+
+      {shelves.map((s) => {
+        const isOpen = expanded.has(s.id)
+        const items = isOpen ? s.items : s.items.slice(0, SHELF_PREVIEW)
+        return (
+          <section key={s.id} className="home__section" aria-label={s.title}>
+            <div className="section-head">
+              <h2>{s.title}</h2>
+              {s.items.length > SHELF_PREVIEW && (
+                <button type="button" className="link-btn" aria-expanded={isOpen} onClick={() => toggleShelf(s.id)}>
+                  {isOpen ? 'Thu gọn' : 'Hiển thị tất cả'}
+                </button>
+              )}
+            </div>
+            <div className="grid">
+              {items.map((i) => (
+                <Card key={`${i.type}-${i.id}`} href={itemHref(i)} title={i.title} subtitle={i.subtitle ?? ''}
+                  imageUrl={i.imageUrl} round={i.type === 'artist'} />
+              ))}
+            </div>
+          </section>
+        )
+      })}
 
       {genreList.length > 0 && (
         <section className="home__section" aria-labelledby="home-browse">
@@ -105,7 +140,7 @@ export function HomePage() {
         </section>
       )}
 
-      {!loading && !failed && shelves.length === 0 && genreList.length === 0 && (
+      {!loading && !failed && !isMood && shelves.length === 0 && genreList.length === 0 && (
         <p className="home__empty">Chưa có nội dung để hiển thị.</p>
       )}
     </section>
