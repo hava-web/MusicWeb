@@ -7,6 +7,7 @@ import { renderWithProviders } from '../test/renderWithProviders'
 import { PlayerBar } from '../player/PlayerBar'
 import { PlayerProvider } from '../player/PlayerProvider'
 import { AppShell } from './AppShell'
+import { LoginModal } from './LoginModal'
 
 const me = { id: '1', email: 'a@b.c', displayName: 'Lan Anh', role: 'user' }
 
@@ -39,6 +40,35 @@ describe('AppShell', () => {
     expect(screen.getByRole('main')).toContainElement(screen.getByRole('heading', { name: 'Trang' }))
     expect(await screen.findByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Đăng ký' })).toBeInTheDocument()
+  })
+
+  it('AppShell_Guest_LibraryChipsAndPlusOpenSignInDialog', async () => {
+    mockFetch({ 'GET /api/auth/me': () => json(401) })
+    renderWithProviders(
+      <>
+        <AppShell rightPanel={<p>nội dung đang phát</p>} player={<div>player</div>}>
+          <h1>Trang</h1>
+        </AppShell>
+        <LoginModal />
+      </>,
+    )
+    const side = screen.getByRole('complementary', { name: 'Thư viện của bạn' })
+    await screen.findByRole('button', { name: 'Đăng nhập' }) // wait until the guest state is known
+    await userEvent.click(within(side).getByRole('button', { name: 'Nghệ sĩ' }))
+    expect(await screen.findByRole('dialog', { name: 'Đăng nhập' })).toBeInTheDocument()
+    expect(within(side).getByRole('button', { name: 'Nghệ sĩ' })).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(within(side).getByRole('button', { name: 'Tạo mới' }))
+    expect(screen.getByRole('dialog', { name: 'Đăng nhập' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('AppShell_SignedIn_PlusOpensLibraryWithNewPlaylistFlag', async () => {
+    setup(me)
+    const side = screen.getByRole('complementary', { name: 'Thư viện của bạn' })
+    await screen.findByText('Lan Anh')
+    await userEvent.click(within(side).getByRole('button', { name: 'Tạo mới' }))
+    expect(window.location.pathname).toBe('/library')
+    expect(window.location.search).toBe('?new=1')
   })
 
   it('AppShell_RightPanel_HasTabs', () => {

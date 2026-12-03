@@ -5,6 +5,7 @@ import { usePlayer } from '../player/PlayerContext'
 import { LibraryList, type LibraryFilter } from './LibraryList'
 import { Link, navigate } from './router'
 
+
 type Props = { children: ReactNode; rightPanel?: ReactNode; player?: ReactNode }
 
 const CHIPS: LibraryFilter[] = ['Danh sách phát', 'Nghệ sĩ', 'Album']
@@ -17,6 +18,12 @@ export function AppShell({ children, rightPanel, player }: Props) {
   const [chip, setChip] = useState<LibraryFilter | null>(null)
   const [tab, setTab] = useState(TABS[0])
   const [query, setQuery] = useState('')
+  // Library actions need an account: guests get the sign-in dialog instead of a dead control.
+  const requireSignIn = (): boolean => {
+    if (status === 'signedIn') return true
+    if (status === 'guest') openLoginModal()
+    return false
+  }
   const [light, setLight] = useState(() => document.documentElement.dataset.theme === 'light')
 
   const toggleTheme = () => {
@@ -54,11 +61,13 @@ export function AppShell({ children, rightPanel, player }: Props) {
         <div className="panel shell__library">
           <div className="row">
             <h2 className="shell__library-title">Thư viện của bạn</h2>
-            <button className="icon-btn" aria-label="Tạo mới"><Icon name="plus" /></button>
+            <button className="icon-btn" aria-label="Tạo mới"
+              onClick={() => { if (requireSignIn()) navigate('/library?new=1') }}><Icon name="plus" /></button>
           </div>
           <div className="chips" role="group" aria-label="Lọc thư viện">
             {CHIPS.map((c) => (
-              <button key={c} className="chip" aria-pressed={chip === c} onClick={() => setChip(chip === c ? null : c)}>{c}</button>
+              <button key={c} className="chip" aria-pressed={chip === c}
+                onClick={() => { if (requireSignIn()) setChip(chip === c ? null : c) }}>{c}</button>
             ))}
           </div>
           <LibraryList filter={chip} />

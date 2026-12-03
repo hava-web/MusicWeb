@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createPlaylist, fetchFollows, fetchPlaylists, fetchSavedAlbums, GENERIC_COPY, LIMIT_COPY, MAX_PLAYLISTS,
   NAME_INVALID_COPY, validName,
 } from '../api/library'
-import { Link, navigate } from '../app/router'
+import { Link, navigate, useSearch } from '../app/router'
 import { Cover } from '../components/Cover'
 import { useRequireSignedIn } from '../library/useRequireSignedIn'
 
@@ -27,6 +27,12 @@ function PlaylistsTab({ enabled }: { enabled: boolean }) {
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  // The "+" button in the sidebar opens this page with ?new=1: put the cursor in the name field.
+  const search = useSearch()
+  useEffect(() => {
+    if (new URLSearchParams(search).get('new') === '1') inputRef.current?.focus()
+  }, [search])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -47,7 +53,7 @@ function PlaylistsTab({ enabled }: { enabled: boolean }) {
         <label className="field">
           Tên playlist
           <span className="lib-create__row">
-            <input className="input" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
+            <input ref={inputRef} className="input" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
             <button className="btn btn--primary" disabled={busy}>Tạo playlist</button>
           </span>
         </label>
