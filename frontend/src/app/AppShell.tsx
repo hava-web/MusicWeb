@@ -1,8 +1,9 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { Icon } from '../components/Icon'
 import { usePlayer } from '../player/PlayerContext'
 import { LibraryList, type LibraryFilter } from './LibraryList'
+import { TopbarSearch } from './TopbarSearch'
 import { Link, navigate } from './router'
 
 
@@ -17,7 +18,6 @@ export function AppShell({ children, rightPanel, player }: Props) {
   const [navOpen, setNavOpen] = useState(false)
   const [chip, setChip] = useState<LibraryFilter | null>(null)
   const [tab, setTab] = useState(TABS[0])
-  const [query, setQuery] = useState('')
   // Library actions need an account: guests get the sign-in dialog instead of a dead control.
   const requireSignIn = (): boolean => {
     if (status === 'signedIn') return true
@@ -31,12 +31,6 @@ export function AppShell({ children, rightPanel, player }: Props) {
     setLight(next)
     if (next) document.documentElement.dataset.theme = 'light'
     else delete document.documentElement.dataset.theme
-  }
-
-  const submitSearch = (e: FormEvent) => {
-    e.preventDefault()
-    const q = query.trim()
-    navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search')
   }
 
   const signedIn = status === 'signedIn' && user
@@ -87,16 +81,7 @@ export function AppShell({ children, rightPanel, player }: Props) {
           </button>
           <button className="icon-btn icon-btn--filled" aria-label="Quay lại" onClick={() => window.history.back()}><Icon name="back" /></button>
           <button className="icon-btn icon-btn--filled" aria-label="Tiến tới" onClick={() => window.history.forward()}><Icon name="forward" /></button>
-          <form role="search" className="topbar__search" onSubmit={submitSearch}>
-            <Icon name="search" />
-            <input
-              type="search"
-              aria-label="Tìm kiếm"
-              placeholder="Bạn muốn nghe gì?"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </form>
+          <TopbarSearch />
           <div className="topbar__actions">
             {isAdmin && <Link className="btn btn--ghost btn--sm" href="/admin/artists"><Icon name="studio" size={16} /> Studio Panel</Link>}
             <button className="icon-btn" aria-label={light ? 'Giao diện tối' : 'Giao diện sáng'} onClick={toggleTheme}><Icon name="theme" /></button>
