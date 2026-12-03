@@ -236,7 +236,7 @@ public class ImageTests(ImageApiFactory factory) : IClassFixture<ImageApiFactory
         var res = await factory.NewClient().GetAsync($"/api/images/album/{id}");
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal("image/png", res.Content.Headers.ContentType?.MediaType);
-        Assert.Equal("public, max-age=86400", res.Headers.CacheControl?.ToString());
+        Assert.Equal("public, no-cache", res.Headers.CacheControl?.ToString());
         Assert.Equal(Quoted(png), res.Headers.ETag?.ToString());
         Assert.Equal("nosniff", res.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal(png, await res.Content.ReadAsByteArrayAsync());
@@ -259,7 +259,7 @@ public class ImageTests(ImageApiFactory factory) : IClassFixture<ImageApiFactory
         Assert.Equal(HttpStatusCode.NotModified, second.StatusCode);
         Assert.Empty(await second.Content.ReadAsByteArrayAsync());
         Assert.Equal(etag, second.Headers.ETag);
-        Assert.Equal("public, max-age=86400", second.Headers.CacheControl?.ToString());
+        Assert.Equal("public, no-cache", second.Headers.CacheControl?.ToString());
 
         // A list containing the tag, and a weak form of it, also match; a different tag does not.
         var list = new HttpRequestMessage(HttpMethod.Get, $"/api/images/album/{id}");

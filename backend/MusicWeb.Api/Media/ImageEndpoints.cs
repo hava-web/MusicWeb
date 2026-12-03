@@ -3,13 +3,15 @@ using Microsoft.Net.Http.Headers;
 namespace MusicWeb.Api.Media;
 
 /// <summary>
-/// <c>GET /api/images/{kind}/{id}</c> (spec 2): anonymous, cacheable for a day, ETag = quoted SHA-256 of the
+/// <c>GET /api/images/{kind}/{id}</c> (spec 2): anonymous, revalidated on every use, ETag = quoted SHA-256 of the
 /// file. Every failure (unknown kind, id not in canonical GUID form, no file) is an empty 404, and no
 /// response ever contains a storage key or path. Reads only through <see cref="IImageStore.TryOpenAsync"/>.
 /// </summary>
 public static class ImageEndpoints
 {
-    public const string CacheControl = "public, max-age=86400";
+    // Image URLs carry no version, and an admin can replace the image under the same URL. A cached copy would
+    // keep showing the old picture, so browsers must revalidate: an unchanged image costs only a 304.
+    public const string CacheControl = "public, no-cache";
 
     public static IEndpointRouteBuilder MapImages(this IEndpointRouteBuilder app)
     {
