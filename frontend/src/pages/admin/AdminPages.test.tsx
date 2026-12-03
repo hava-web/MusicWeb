@@ -93,7 +93,7 @@ describe('Artists', () => {
     })
     const table = await screen.findByRole('table')
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(
-      ['Tên', 'Đã xác minh', 'Ẩn', 'Có ảnh', 'Bài hát', 'Album', 'Thao tác'])
+      ['Ảnh', 'Tên', 'Đã xác minh', 'Ẩn', 'Có ảnh', 'Bài hát', 'Album', 'Thao tác'])
     await userEvent.type(screen.getByLabelText('Tìm nghệ sĩ'), 'b')
     await waitFor(() => expect(calls.some((c) => c.key === 'GET /api/admin/artists?page=1&pageSize=50&q=b')).toBe(true))
   })
@@ -364,5 +364,44 @@ describe('Shelves', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Lưu shelf' }))
     await waitFor(() => expect(calls.some((c) => c.key === `PATCH /api/admin/shelves/${SHELF}`)).toBe(true))
     expect(bodyOf(calls, `PATCH /api/admin/shelves/${SHELF}`)).toEqual({ title: 'Nổi bật', position: 5 })
+  })
+})
+
+describe('Admin images', () => {
+  it('Albums_CreateWithCover_UploadsCoverAfterCreate', async () => {
+    const created = { id: ALBUM, title: 'Album mới', artistId: ARTIST, artistName: 'Nghệ sĩ A', releaseYear: null, isHidden: false, hasCover: false, trackCount: 0 }
+    const { calls } = setup(<AdminAlbumsPage />, {
+      'GET /api/admin/albums?page=1&pageSize=50': () => json(200, page([])),
+      'GET /api/admin/artists?page=1&pageSize=20&q=a': () => json(200, page([artist()])),
+      'POST /api/admin/albums': () => json(201, created),
+      [`PUT /api/admin/albums/${ALBUM}/cover`]: () => json(200, created),
+    })
+    await userEvent.type(await screen.findByLabelText('Tên album'), 'Album mới')
+    await userEvent.type(screen.getByLabelText('Tìm nghệ sĩ'), 'a')
+    await userEvent.click(await screen.findByRole('button', { name: 'Chọn nghệ sĩ Nghệ sĩ A' }))
+    await userEvent.type(screen.getByLabelText('Năm phát hành'), '2024')
+    await userEvent.upload(screen.getByLabelText('Ảnh bìa (tùy chọn)'), new File(['x'], 'c.jpg', { type: 'image/jpeg' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tạo album' }))
+    await waitFor(() => expect(calls.some((c) => c.key === `PUT /api/admin/albums/${ALBUM}/cover`)).toBe(true))
+  })
+
+  it('Albums_Image_OpensImageOnlyPanelWithUpload', async () => {
+    const album = { id: ALBUM, title: 'Album A', artistId: ARTIST, artistName: 'Nghệ sĩ A', releaseYear: null, isHidden: false, hasCover: true, trackCount: 0 }
+    setup(<AdminAlbumsPage />, {
+      'GET /api/admin/albums?page=1&pageSize=50': () => json(200, page([album])),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Ảnh album Album A' }))
+    expect(await screen.findByRole('heading', { name: 'Ảnh bìa: Album A' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Chọn ảnh bìa mới')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Lưu album' })).not.toBeInTheDocument()
+  })
+
+  it('Artists_Thumbnail_UsesImageUrlWhenHasImage', async () => {
+    setup(<AdminArtistsPage />, {
+      'GET /api/admin/artists?page=1&pageSize=50': () => json(200, page([artist({ hasImage: true })])),
+    })
+    const table = await screen.findByRole('table')
+    await waitFor(() => expect(table.querySelector('img')).not.toBeNull())
+    expect(table.querySelector('img')).toHaveAttribute('src', expect.stringMatching(new RegExp(`^/api/images/artist/${ARTIST}\\?v=`)))
   })
 })

@@ -180,6 +180,22 @@ export function ImageUpload({ target, targetId, label, onDone }: {
   )
 }
 
+/** Public image URL for an album cover or artist image. `version` changes after an upload to bust the cache. */
+export function adminImageUrl(kind: 'album' | 'artist', id: string, version: number): string {
+  return `/api/images/${kind}/${encodeURIComponent(id)}?v=${version}`
+}
+
+/** Optional image picker used on create forms; the parent uploads the file after the entity exists. */
+export function ImageFileField({ label, onPick, resetKey }: {
+  label: string; onPick: (file: File | null) => void; resetKey: number
+}) {
+  return (
+    <label className="field" key={resetKey}>{label}
+      <input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={(e) => onPick(e.target.files?.[0] ?? null)} />
+    </label>
+  )
+}
+
 /** All genres for the chip picker (the API caps a page at 200). */
 export function useAllGenres() {
   return useQuery({ queryKey: ['admin', 'genres', 'all'], queryFn: () => fetchList<AdminGenre>('genres', 1, '', 200) })
