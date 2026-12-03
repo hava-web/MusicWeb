@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchLiked, GENERIC_COPY, unlikeTrack, type LikedTrack } from '../api/library'
+import { TrackNumber } from '../components/EqualizerBars'
+import { TrackMoreMenu } from '../components/TrackMoreMenu'
 import { formatDuration } from '../components/format'
 import { useRequireSignedIn } from '../library/useRequireSignedIn'
 import { usePlayer, type PlayableTrack } from '../player/PlayerContext'
@@ -32,15 +34,17 @@ export function LikedSongsPage() {
       {data.length === 0 && <p>Bạn chưa thích bài hát nào.</p>}
       <ol className="plain">
         {tracks.map((t, i) => (
-          <li key={t.id} className={`track track--actions${t.isAvailable ? '' : ' track--unavailable'}`}>
-            <span className="track__n">{i + 1}</span>
+          <li key={t.id} className={`track track--actions${t.isAvailable ? '' : ' track--unavailable'}${player.current?.id === t.id ? ' track--active' : ''}`}>
+            <TrackNumber trackId={t.id} index={i} />
             <button className="track__play" disabled={!t.isAvailable} aria-label={`Phát ${t.title}`}
               onClick={() => t.isAvailable && player.playAlbum(tracks, i)}>
               <span className="track__title">{t.title}</span>
               {t.isAvailable ? <span className="track__artist">{t.artistName}</span> : <span className="track__artist">Không khả dụng</span>}
             </button>
             <span className="duration">{t.isAvailable ? formatDuration(t.durationMs) : ''}</span>
-            <button className="btn btn--ghost" aria-label={`Bỏ thích ${t.title}`} onClick={() => void unlike(t.id)}>Bỏ thích</button>
+            <span className="track__actions">
+              <TrackMoreMenu track={t} extraItems={[{ label: 'Bỏ thích', onSelect: () => void unlike(t.id) }]} />
+            </span>
           </li>
         ))}
       </ol>

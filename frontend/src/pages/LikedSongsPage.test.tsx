@@ -24,7 +24,8 @@ describe('LikedSongsPage', () => {
     renderWithProviders(<LikedSongsPage />)
     await screen.findByText('Một')
     expect(screen.getByRole('button', { name: 'Phát Không khả dụng' })).toBeDisabled()
-    await userEvent.click(screen.getByRole('button', { name: 'Bỏ thích Một' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tùy chọn cho Một' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Bỏ thích' }))
     await waitFor(() => expect(calls.some((c) => c.key === 'DELETE /api/me/liked/t1')).toBe(true))
   })
 
