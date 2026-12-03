@@ -36,7 +36,7 @@ export function LibraryList({ filter }: { filter: LibraryFilter | null }) {
   if (!signedIn) {
     return (
       <p className="card__sub shell__library-empty">
-        <button className="btn btn--ghost btn--sm" onClick={openLoginModal}>Đăng nhập</button> để xem thư viện của bạn.
+        <button type="button" className="shell__library-login" onClick={openLoginModal}>Đăng nhập</button> để xem thư viện của bạn.
       </p>
     )
   }
