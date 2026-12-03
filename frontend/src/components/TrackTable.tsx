@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import type { PlayableTrack } from '../player/PlayerContext'
+import { usePlayer, type PlayableTrack } from '../player/PlayerContext'
+import { EqualizerBars } from './EqualizerBars'
 import { TrackMoreMenu } from './TrackMoreMenu'
 import { Cover } from './Cover'
 import { formatDuration } from './format'
@@ -15,6 +16,7 @@ type Props = {
 }
 
 export function TrackTable({ tracks, meta, onPlay, actions }: Props) {
+  const { current, isPlaying } = usePlayer()
   return (
     <table className="track-table">
       <thead>
@@ -29,9 +31,11 @@ export function TrackTable({ tracks, meta, onPlay, actions }: Props) {
       <tbody>
         {tracks.map((t, i) => {
           const m = meta[t.id] ?? {}
+          const active = current?.id === t.id
+          const cls = [t.isAvailable ? '' : 'is-unavailable', active ? 'is-active' : ''].filter(Boolean).join(' ')
           return (
-            <tr key={t.id} className={t.isAvailable ? undefined : 'is-unavailable'}>
-              <td className="col-n">{i + 1}</td>
+            <tr key={t.id} className={cls || undefined}>
+              <td className="col-n">{active ? <><EqualizerBars playing={isPlaying} /><span className="sr-only">Đang phát</span></> : i + 1}</td>
               <td>
                 <div className="track-table__title">
                   <Cover title={t.title} size="sm" src={m.coverUrl ?? null} />

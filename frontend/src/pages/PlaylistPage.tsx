@@ -13,6 +13,7 @@ import { navigate } from '../app/router'
 import { formatDuration } from '../components/format'
 import { useRequireSignedIn } from '../library/useRequireSignedIn'
 import { usePlayer, type PlayableTrack } from '../player/PlayerContext'
+import { TrackNumber } from '../components/EqualizerBars'
 
 const toPlayable = (t: PlaylistTrack): PlayableTrack => ({
   id: t.trackId, title: t.title ?? 'Không khả dụng', artistName: t.artistName ?? '', durationMs: t.durationMs, isAvailable: t.isAvailable,
@@ -24,13 +25,14 @@ function SortableRow({ track, index, onPlay, onRemove }: RowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: track.trackId })
   const ok = track.isAvailable
   const title = track.title ?? 'Không khả dụng'
+  const { current } = usePlayer()
   return (
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`track track--actions${ok ? '' : ' track--unavailable'}${isDragging ? ' track--dragging' : ''}`}
+      className={`track track--actions${ok ? '' : ' track--unavailable'}${isDragging ? ' track--dragging' : ''}${current?.id === track.trackId ? ' track--active' : ''}`}
     >
-      <span className="track__n">{index + 1}</span>
+      <TrackNumber trackId={track.trackId} index={index} />
       <button className="track__play" disabled={!ok} aria-label={`Phát ${title}`} onClick={() => ok && onPlay()}>
         <span className="track__title">{title}</span>
         <span className="track__artist">{ok ? track.artistName : 'Không khả dụng'}</span>
