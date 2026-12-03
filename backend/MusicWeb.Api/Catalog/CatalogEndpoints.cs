@@ -12,8 +12,14 @@ public static class CatalogEndpoints
     /// <summary>Public (anonymous) read endpoints, plus play counting for signed-in users. Responses are DTOs only.</summary>
     public static IEndpointRouteBuilder MapCatalog(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/home", async (CatalogQueries q, CancellationToken ct) =>
-            Results.Ok(await q.GetHomeAsync(ct)));
+        // GET /api/home[?filter=all|new|chart]: curated shelves (default), or one "new" / "chart" shelf.
+        app.MapGet("/api/home", async (HttpRequest request, CatalogQueries q, CancellationToken ct) =>
+        {
+            var filter = request.Query["filter"].FirstOrDefault() ?? "all";
+            if (filter is not ("all" or "new" or "chart"))
+                return AdminHttp.BadRequest("Bộ lọc trang chủ không hợp lệ.");
+            return Results.Ok(await q.GetHomeAsync(filter, ct));
+        });
 
         app.MapGet("/api/search", async (string? q, CatalogQueries queries, CancellationToken ct) =>
             Results.Ok(await queries.SearchAsync(q, ct)));

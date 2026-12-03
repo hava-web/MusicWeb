@@ -11,6 +11,7 @@ public sealed class CatalogQueries(AppDbContext db)
     public const int SearchLimit = 20;
     public const int TopTracksLimit = 5;
     public const int GenreLimit = 200;
+    public const int HomeChartLimit = 30;
 
     // Exclusion rules. A track is also excluded when its album or primary artist is hidden, so no
     // join can leak a row whose parent is hidden. Albums and artists are excluded when hidden.
@@ -86,8 +87,30 @@ public sealed class CatalogQueries(AppDbContext db)
         return new AlbumPageDto(album.Id, album.Title, album.ArtistId, album.ArtistName, album.ReleaseYear, album.CoverUrl, tracks);
     }
 
-    public async Task<HomeResponse> GetHomeAsync(CancellationToken ct)
+    /// <summary>
+    /// Home page content. <paramref name="filter"/> "all" (default) returns the curated shelves; "new" returns a
+    /// single shelf of the newest visible albums (by when they were added); "chart" returns a single shelf of the
+    /// most played visible tracks.
+    /// </summary>
+    public async Task<HomeResponse> GetHomeAsync(string filter, CancellationToken ct)
     {
+        switch (filter)
+        {
+            case "new":
+                var newest = await VisibleAlbums.OrderByDescending(a => a.CreatedAt).ThenBy(a => a.Title).ThenBy(a => a.Id)
+                    .Take(HomeChartLimit).Select(ToAlbumDto).ToListAsync(ct);
+                return new HomeResponse([new ShelfDto(Guid.Empty, "Mới phát hành",
+                    newest.Select(a => new ShelfItemDto("album", a.Id, a.Title, a.ArtistName, a.CoverUrl,
+                        a.ArtistId, a.ArtistName, null, null, null)).ToList())]);
+            case "chart":
+                var top = await VisibleTracks.OrderByDescending(t => t.PlaysCount).ThenBy(t => t.Title).ThenBy(t => t.Id)
+                    .Take(HomeChartLimit).Select(ToTrackDto).ToListAsync(ct);
+                return new HomeResponse([new ShelfDto(Guid.Empty, "Bảng xếp hạng",
+                    top.Select(t => new ShelfItemDto("track", t.Id, t.Title, t.ArtistName, t.CoverUrl,
+                        t.ArtistId, t.ArtistName, t.AlbumId, t.AlbumTitle, t.DurationMs)).ToList())]);
+        }
+
+
         var shelves = await db.Shelves.AsNoTracking().OrderBy(s => s.Position).ThenBy(s => s.Id).ToListAsync(ct);
         var items = await db.ShelfItems.AsNoTracking().OrderBy(i => i.Position).ThenBy(i => i.Id).ToListAsync(ct);
 

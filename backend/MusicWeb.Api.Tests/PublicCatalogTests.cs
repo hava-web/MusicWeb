@@ -217,6 +217,40 @@ public class PublicCatalogTests(AuthApiFactory factory) : IClassFixture<AuthApiF
     }
 
     [Fact]
+    public async Task Home_filters_return_newest_albums_or_most_played_tracks_and_reject_unknown()
+    {
+        var tag = Tag();
+        Guid newestAlbumId, topTrackId;
+        await using (var db = factory.CreateDbContext())
+        {
+            var (ar, al) = NewArtistAlbum(db, tag);
+            // Far-future timestamp and play count so these rank first regardless of other test data.
+            al.CreatedAt = DateTime.UtcNow.AddYears(50);
+            newestAlbumId = al.Id;
+            var t = NewTrack(db, ar, al, $"Chart {tag}", plays: 1_000_000_000_000L);
+            topTrackId = t.Id;
+            await db.SaveChangesAsync();
+        }
+
+        var newJson = await GetJson("/api/home?filter=new");
+        var newShelf = newJson.GetProperty("shelves").EnumerateArray().Single();
+        Assert.Equal("Mới phát hành", newShelf.GetProperty("title").GetString());
+        var firstNew = newShelf.GetProperty("items")[0];
+        Assert.Equal("album", firstNew.GetProperty("type").GetString());
+        Assert.Equal(newestAlbumId, firstNew.GetProperty("id").GetGuid());
+
+        var chartJson = await GetJson("/api/home?filter=chart");
+        var chartShelf = chartJson.GetProperty("shelves").EnumerateArray().Single();
+        Assert.Equal("Bảng xếp hạng", chartShelf.GetProperty("title").GetString());
+        var firstChart = chartShelf.GetProperty("items")[0];
+        Assert.Equal("track", firstChart.GetProperty("type").GetString());
+        Assert.Equal(topTrackId, firstChart.GetProperty("id").GetGuid());
+
+        var bad = await factory.NewClient().GetAsync("/api/home?filter=mood");
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+    }
+
+    [Fact]
     public async Task Shelf_items_carry_image_urls_and_track_names_and_skip_hidden()
     {
         var tag = Tag();
